@@ -1,0 +1,14 @@
+# ADR 0005 · Webhook de ingesta firmado
+
+- Estado: aceptado
+- Fecha: 2026-12-21
+
+## Decisión
+- `POST /api/webhooks/ingest` exige `x-orlis-signature: sha256=<hex>`, HMAC-SHA256 con `WEBHOOK_SECRET` sobre `${timestamp}.${cuerpo}`.
+- `x-orlis-timestamp` (segundos Unix) debe estar dentro de `WEBHOOK_TOLERANCE_SECONDS` (default 300). Como el timestamp va firmado, no se puede reutilizar una firma vieja cambiando la fecha.
+- **Anti-replay**: `x-orlis-delivery-id` se inserta en `webhook_deliveries` (clave primaria). Un id repetido responde `409`.
+- Comparación en tiempo constante (`timingSafeEqual`). Sin `WEBHOOK_SECRET`, el endpoint responde `503` (deshabilitado por defecto).
+- El payload se valida con zod: `ownerEmail`, `title` y exactamente uno de `text` o `contentBase64`.
+
+## Consecuencias
+- Si la ingesta falla después de registrar el delivery id, el emisor debe reintentar con un id nuevo.
