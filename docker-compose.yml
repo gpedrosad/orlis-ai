@@ -1,0 +1,47 @@
+# Stack local completo: app (Next.js) + db (Postgres con pgvector) + extractor (FastAPI).
+#   cp .env.example .env   # completar valores
+#   docker compose up --build
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: orlis
+      POSTGRES_PASSWORD: orlis
+      POSTGRES_DB: orlis
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Se aplica automáticamente la primera vez que se crea el volumen.
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orlis -d orlis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  extractor:
+    build: ./services/extractor
+    environment:
+      EXTRACTOR_API_KEY: ${EXTRACTOR_API_KEY:-}
+    ports:
+      - "8000:8000"
+
+  app:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://orlis:orlis@db:5432/orlis
+      EXTRACTOR_URL: http://extractor:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      extractor:
+        condition: service_started
+
+volumes:
+  db-data:

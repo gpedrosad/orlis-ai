@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.github
+.env*
+!.env.example
+services
+playwright-report
+test-results
+coverage
+evals/report.json
+*.log
