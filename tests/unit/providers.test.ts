@@ -30,7 +30,7 @@ describe("configuración del LLM", () => {
 
 describe("OpenRouterChatProvider", () => {
   it("envía el modelo y pide el costo; lee tokens y costo informados", async () => {
-    const fetchImpl = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
       jsonResponse({
         model: "deepseek/deepseek-v4.1-flash",
         choices: [{ message: { content: "Respuesta [1]" } }],

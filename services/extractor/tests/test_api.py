@@ -26,7 +26,7 @@ def test_extract_pdf_returns_chunks_with_pages():
 def test_extract_text_file():
     res = client.post(
         "/extract",
-        files={"file": ("notas.md", "# Notas\n\nOrlis cita sus fuentes.".encode(), "text/markdown")},
+        files={"file": ("notas.md", b"# Notas\n\nOrlis cita sus fuentes.", "text/markdown")},
     )
     assert res.status_code == 200
     body = res.json()
