@@ -1,0 +1,107 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertAllowedModel, DEFAULT_LLM_MODEL, llmConfig } from "@/lib/config";
+import { HashEmbeddingProvider, OpenRouterEmbeddingProvider } from "@/lib/embeddings";
+import { OpenRouterChatProvider } from "@/lib/llm";
+import { cosine } from "@/lib/store/memory";
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("configuración del LLM", () => {
+  it("usa por defecto el modelo barato de DeepSeek y respeta OPENROUTER_MODEL", () => {
+    vi.stubEnv("OPENROUTER_MODEL", "");
+    expect(llmConfig().model).toBe(DEFAULT_LLM_MODEL);
+    expect(DEFAULT_LLM_MODEL).toBe("deepseek/deepseek-v4.1-flash");
+    vi.stubEnv("OPENROUTER_MODEL", "deepseek/otro-modelo");
+    expect(llmConfig().model).toBe("deepseek/otro-modelo");
+  });
+
+  it("rechaza modelos de Google", () => {
+    expect(() => assertAllowedModel("google/gemini-2.5-flash")).toThrow();
+    expect(() => assertAllowedModel("some/gemini-proxy")).toThrow();
+    expect(() => assertAllowedModel("deepseek/deepseek-v4.1-flash")).not.toThrow();
+  });
+});
+
+describe("OpenRouterChatProvider", () => {
+  it("envía el modelo y pide el costo; lee tokens y costo informados", async () => {
+    const fetchImpl = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+      jsonResponse({
+        model: "deepseek/deepseek-v4.1-flash",
+        choices: [{ message: { content: "Respuesta [1]" } }],
+        usage: { prompt_tokens: 120, completion_tokens: 30, cost: 0.000042 },
+      }),
+    );
+    const llm = new OpenRouterChatProvider({ apiKey: "k", model: "deepseek/deepseek-v4.1-flash", fetchImpl });
+    const r = await llm.chat([{ role: "user", content: "hola" }]);
+    expect(r).toMatchObject({ text: "Respuesta [1]", inputTokens: 120, outputTokens: 30, costUsd: 0.000042, costSource: "provider" });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
+    const sent = JSON.parse(String(init?.body));
+    expect(sent.model).toBe("deepseek/deepseek-v4.1-flash");
+    expect(sent.usage).toEqual({ include: true });
+  });
+
+  it("si no viene el costo usa precios configurados, y si no hay, null", async () => {
+    const body = { choices: [{ message: { content: "ok" } }], usage: { prompt_tokens: 1_000_000, completion_tokens: 0 } };
+    const withPrices = new OpenRouterChatProvider({
+      apiKey: "k",
+      model: "m/x",
+      priceInputPerMTok: 0.2,
+      priceOutputPerMTok: 0.8,
+      fetchImpl: async () => jsonResponse(body),
+    });
+    expect(await withPrices.chat([])).toMatchObject({ costUsd: 0.2, costSource: "env-pricing" });
+    const withoutPrices = new OpenRouterChatProvider({ apiKey: "k", model: "m/x", fetchImpl: async () => jsonResponse(body) });
+    expect(await withoutPrices.chat([])).toMatchObject({ costUsd: null, costSource: null });
+  });
+
+  it("propaga errores de la API", async () => {
+    const llm = new OpenRouterChatProvider({
+      apiKey: "k",
+      model: "m/x",
+      fetchImpl: async () => jsonResponse({ error: { message: "sin saldo" } }, 402),
+    });
+    await expect(llm.chat([])).rejects.toThrow(/402.*sin saldo/);
+  });
+});
+
+describe("embeddings", () => {
+  it("OpenRouter: ordena por índice, valida dimensiones y suma costo", async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        data: [
+          { index: 1, embedding: [0, 1, 0] },
+          { index: 0, embedding: [1, 0, 0] },
+        ],
+        usage: { prompt_tokens: 8, cost: 0.0000001 },
+      }),
+    );
+    const p = new OpenRouterEmbeddingProvider({ apiKey: "k", model: "openai/text-embedding-3-small", dimensions: 3, fetchImpl });
+    const r = await p.embed(["a", "b"]);
+    expect(r.vectors).toEqual([
+      [1, 0, 0],
+      [0, 1, 0],
+    ]);
+    expect(r.costUsd).toBeCloseTo(0.0000001);
+    const bad = new OpenRouterEmbeddingProvider({ apiKey: "k", model: "x/y", dimensions: 4, fetchImpl });
+    await expect(bad.embed(["a", "b"])).rejects.toThrow(/dimensiones/);
+  });
+
+  it("hash local: determinístico y textos parecidos quedan más cerca", async () => {
+    const p = new HashEmbeddingProvider(256);
+    const { vectors } = await p.embed([
+      "La garantía del sensor es de 24 meses",
+      "¿Qué garantía tiene el sensor?",
+      "Las vacaciones se solicitan en el portal",
+    ]);
+    expect(vectors[0]).toHaveLength(256);
+    expect((await p.embed(["La garantía del sensor es de 24 meses"])).vectors[0]).toEqual(vectors[0]);
+    expect(cosine(vectors[0], vectors[1])).toBeGreaterThan(cosine(vectors[2], vectors[1]));
+  });
+});
