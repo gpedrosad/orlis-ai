@@ -1,0 +1,18 @@
+{
+  "description": "Preguntas con respuesta esperada sobre los documentos ficticios de evals/docs. mustInclude: fragmentos que la respuesta debe contener (comparación sin tildes ni mayúsculas). source: documento que debe aparecer recuperado y citado.",
+  "cases": [
+    { "id": "vacaciones-primer-ano", "question": "¿Cuántos días de vacaciones recibe una persona durante el primer año?", "mustInclude": ["15"], "source": "manual-licencias.md" },
+    { "id": "vacaciones-anticipacion", "question": "¿Con cuánta anticipación hay que solicitar las vacaciones?", "mustInclude": ["30"], "source": "manual-licencias.md" },
+    { "id": "licencia-examen", "question": "¿Cuántos días de licencia por estudio corresponden por cada examen final?", "mustInclude": ["2 días"], "source": "manual-licencias.md" },
+    { "id": "dia-presencial", "question": "¿Qué día de la semana es presencial obligatorio?", "mustInclude": ["martes"], "source": "manual-licencias.md" },
+    { "id": "remoto-semana", "question": "¿Cuántos días de trabajo remoto se permiten por semana?", "mustInclude": ["3 días"], "source": "manual-licencias.md" },
+    { "id": "soporte-critico", "question": "¿En cuánto tiempo responde soporte un incidente de prioridad crítica?", "mustInclude": ["1 hora"], "source": "guia-soporte-faro.md" },
+    { "id": "soporte-horario", "question": "¿Qué días y en qué horario atiende el equipo de soporte?", "mustInclude": ["lunes a viernes", "18"], "source": "guia-soporte-faro.md" },
+    { "id": "backups", "question": "¿Cada cuántas horas se hacen copias de seguridad?", "mustInclude": ["6 horas"], "source": "guia-soporte-faro.md" },
+    { "id": "sensor-bateria", "question": "¿Cuánto dura la batería de litio?", "mustInclude": ["5 años"], "source": "ficha-sensor-kestrel.md" },
+    { "id": "sensor-rango", "question": "¿Cuál es el rango de medición de temperatura del sensor?", "mustInclude": ["-40", "85"], "source": "ficha-sensor-kestrel.md" },
+    { "id": "sensor-garantia", "question": "¿Qué garantía tiene el Kestrel T-40?", "mustInclude": ["24 meses"], "source": "ficha-sensor-kestrel.md" },
+    { "id": "sensor-alcance", "question": "¿Qué alcance tiene la transmisión LoRaWAN?", "mustInclude": ["2 kilómetros"], "source": "ficha-sensor-kestrel.md" },
+    { "id": "fuera-de-alcance", "question": "¿Cuál es la capital de Mongolia?", "expectNoAnswer": true }
+  ]
+}
