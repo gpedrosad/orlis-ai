@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertAllowedModel, DEFAULT_LLM_MODEL, llmConfig } from "@/lib/config";
 import { HashEmbeddingProvider, OpenRouterEmbeddingProvider } from "@/lib/embeddings";
+import { ProviderError } from "@/lib/errors";
 import { OpenRouterChatProvider } from "@/lib/llm";
 import { cosine } from "@/lib/store/memory";
 
@@ -61,13 +62,20 @@ describe("OpenRouterChatProvider", () => {
     expect(await withoutPrices.chat([])).toMatchObject({ costUsd: null, costSource: null });
   });
 
-  it("propaga errores de la API", async () => {
+  it("propaga errores de la API y rechaza respuestas vacías", async () => {
     const llm = new OpenRouterChatProvider({
       apiKey: "k",
       model: "m/x",
       fetchImpl: async () => jsonResponse({ error: { message: "sin saldo" } }, 402),
     });
     await expect(llm.chat([])).rejects.toThrow(/402.*sin saldo/);
+
+    const emptyLlm = new OpenRouterChatProvider({
+      apiKey: "k",
+      model: "m/x",
+      fetchImpl: async () => jsonResponse({ choices: [{ message: { content: "   " } }] }),
+    });
+    await expect(emptyLlm.chat([])).rejects.toBeInstanceOf(ProviderError);
   });
 });
 
@@ -91,6 +99,14 @@ describe("embeddings", () => {
     expect(r.costUsd).toBeCloseTo(0.0000001);
     const bad = new OpenRouterEmbeddingProvider({ apiKey: "k", model: "x/y", dimensions: 4, fetchImpl });
     await expect(bad.embed(["a", "b"])).rejects.toThrow(/dimensiones/);
+
+    const mismatch = new OpenRouterEmbeddingProvider({
+      apiKey: "k",
+      model: "x/y",
+      dimensions: 3,
+      fetchImpl: async () => jsonResponse({ data: [{ index: 0, embedding: [1, 0, 0] }] }),
+    });
+    await expect(mismatch.embed(["a", "b"])).rejects.toBeInstanceOf(ProviderError);
   });
 
   it("hash local: determinístico y textos parecidos quedan más cerca", async () => {

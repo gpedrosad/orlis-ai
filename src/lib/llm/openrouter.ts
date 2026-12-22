@@ -1,3 +1,4 @@
+import { ProviderError } from "@/lib/errors";
 import { costFromPricing } from "./cost";
 import type { ChatMessage, ChatProvider, ChatResult } from "./types";
 
@@ -49,9 +50,18 @@ export class OpenRouterChatProvider implements ChatProvider {
     });
     const json = (await res.json().catch(() => ({}))) as CompletionResponse;
     if (!res.ok) {
-      throw new Error(`Error de OpenRouter (${res.status}): ${json.error?.message ?? "respuesta inválida"}`);
+      throw new ProviderError(`Error de OpenRouter (${res.status}): ${json.error?.message ?? "respuesta inválida"}`, {
+        provider: "openrouter",
+        status: res.status,
+      });
     }
     const text = json.choices?.[0]?.message?.content ?? "";
+    if (text.trim().length === 0) {
+      throw new ProviderError("Error de OpenRouter: el modelo devolvió una respuesta vacía", {
+        provider: "openrouter",
+        status: 502,
+      });
+    }
     const inputTokens = json.usage?.prompt_tokens ?? null;
     const outputTokens = json.usage?.completion_tokens ?? null;
 

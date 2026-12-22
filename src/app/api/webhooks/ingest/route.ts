@@ -1,6 +1,6 @@
 import { webhookConfig } from "@/lib/config";
 import { getPool } from "@/lib/db";
-import { IngestError } from "@/lib/ingest/ingest";
+import { classifyApiError, IngestError } from "@/lib/errors";
 import { ingestWithEnv } from "@/lib/services";
 import { handleIngestWebhook } from "@/lib/webhook/handler";
 
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
   } catch (err) {
     if (err instanceof IngestError) return Response.json({ error: err.message }, { status: 400 });
     console.error("[webhook] error", err);
-    return Response.json({ error: "Error interno al ingerir" }, { status: 500 });
+    const classified = classifyApiError(err, "Error interno al ingerir");
+    return Response.json({ error: classified.message, code: classified.code }, { status: classified.status });
   }
 }

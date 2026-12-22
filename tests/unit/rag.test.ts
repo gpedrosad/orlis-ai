@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HashEmbeddingProvider } from "@/lib/embeddings";
 import { ingestDocument, IngestError } from "@/lib/ingest/ingest";
-import { MOCK_NO_ANSWER, MockChatProvider } from "@/lib/llm";
-import { askQuestion, NO_DOCUMENTS_ANSWER } from "@/lib/rag/answer";
+import { MOCK_NO_ANSWER, MockChatProvider, type ChatProvider } from "@/lib/llm";
+import { askQuestion, NO_DOCUMENTS_ANSWER, NO_MATCHING_DOCUMENTS_ANSWER } from "@/lib/rag/answer";
 import { InMemoryVectorStore } from "@/lib/store/memory";
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -58,11 +58,45 @@ describe("pipeline RAG (modo simulado)", () => {
     expect(r.sources.every((s) => s.documentTitle !== "Documento ajeno")).toBe(true);
   });
 
-  it("sin documentos no llama al LLM", async () => {
+  it("sin documentos no llama al LLM y distingue filtro de documentos vacío", async () => {
     const deps = await setup();
     const r = await askQuestion(deps, { ownerEmail: "nadie@example.com", question: "¿Algo?" });
     expect(r.answer).toBe(NO_DOCUMENTS_ANSWER);
     expect(r.llmMs).toBe(0);
+
+    const filtered = await askQuestion(deps, {
+      ownerEmail: OWNER,
+      question: "¿Viáticos?",
+      documentIds: ["00000000-0000-4000-8000-000000000000"],
+    });
+    expect(filtered.answer).toBe(NO_MATCHING_DOCUMENTS_ANSWER);
+    expect(filtered.llmMs).toBe(0);
+  });
+
+  it("limpia citas inválidas de la respuesta final y las reporta en invalidCitations", async () => {
+    const { store, embedder } = await setup();
+    const hallucinatingLlm: ChatProvider = {
+      id: "stub",
+      model: "stub-model",
+      async chat() {
+        return {
+          text: "Los viáticos son de 80 dólares [1] y existe una regla extra [9].",
+          model: "stub-model",
+          inputTokens: 10,
+          outputTokens: 10,
+          costUsd: 0,
+          costSource: "mock",
+        };
+      },
+    };
+    const r = await askQuestion(
+      { store, embedder, llm: hallucinatingLlm },
+      { ownerEmail: OWNER, question: "¿Viáticos?" },
+    );
+    expect(r.answer).toBe("Los viáticos son de 80 dólares [1] y existe una regla extra.");
+    expect(r.citations).toHaveLength(1);
+    expect(r.citations[0].n).toBe(1);
+    expect(r.invalidCitations).toEqual([9]);
   });
 
   it("si no hay información relevante, no inventa ni cita", async () => {

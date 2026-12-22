@@ -1,3 +1,4 @@
+import { ProviderError } from "@/lib/errors";
 import type { EmbeddingProvider, EmbeddingResult } from "./types";
 
 interface Options {
@@ -9,6 +10,7 @@ interface Options {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
   batchSize?: number;
+  timeoutMs?: number;
 }
 
 interface EmbeddingsResponse {
@@ -31,6 +33,7 @@ export class OpenRouterEmbeddingProvider implements EmbeddingProvider {
       baseUrl: "https://openrouter.ai/api/v1",
       sendDimensions: false,
       batchSize: 64,
+      timeoutMs: 60_000,
       ...opts,
       fetchImpl: opts.fetchImpl ?? fetch,
     };
@@ -52,16 +55,27 @@ export class OpenRouterEmbeddingProvider implements EmbeddingProvider {
           "X-Title": "Orlis",
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.opts.timeoutMs),
       });
       const json = (await res.json().catch(() => ({}))) as EmbeddingsResponse;
       if (!res.ok || !json.data) {
-        throw new Error(`Error de embeddings (${res.status}): ${json.error?.message ?? "respuesta inválida"}`);
+        throw new ProviderError(`Error de embeddings (${res.status}): ${json.error?.message ?? "respuesta inválida"}`, {
+          provider: "openrouter",
+          status: res.status,
+        });
+      }
+      if (json.data.length !== batch.length) {
+        throw new ProviderError(
+          `El proveedor de embeddings devolvió ${json.data.length} vectores para ${batch.length} textos`,
+          { provider: "openrouter", status: 502 },
+        );
       }
       const sorted = [...json.data].sort((a, b) => a.index - b.index);
       for (const d of sorted) {
         if (d.embedding.length !== this.dimensions) {
-          throw new Error(
+          throw new ProviderError(
             `El modelo ${this.model} devolvió ${d.embedding.length} dimensiones; se esperaban ${this.dimensions} (EMBEDDING_DIMENSIONS)`,
+            { provider: "openrouter", status: 502 },
           );
         }
         vectors.push(d.embedding);

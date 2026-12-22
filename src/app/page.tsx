@@ -38,6 +38,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
 
           <nav className="landing-nav-links" aria-label="Secciones principales">
             <a href="#como-funciona">Cómo funciona</a>
+            <a href="#decisiones">Stack y decisiones</a>
             <a href="#capacidades">Capacidades</a>
           </nav>
 
@@ -65,18 +66,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 <div className="row">
                   <span className="eyebrow">
                     <span className="eyebrow-dot" aria-hidden="true" />
-                    RAG verificable · Postgres + pgvector
+                    Proyecto de portfolio · Gonzalo Pedrosa
                   </span>
                 </div>
 
                 <h1 className="hero-title">
-                  Orlis: <span className="hero-title-accent">preguntale a tus documentos</span> con citas exactas
+                  Orlis: <span className="hero-title-accent">agente RAG sobre documentos</span> con citas verificables
                 </h1>
 
                 <p className="hero-lead">
-                  Subí archivos <strong>PDF, .txt o .md</strong> y hacé preguntas en lenguaje natural. Orlis recupera
-                  los fragmentos más relevantes de tu biblioteca privada y responde <strong>citando la fuente</strong>{" "}
-                  exacta de cada dato, con costos y latencia reales visibles en Métricas.
+                  Aplicación full-stack en <strong>Next.js 16 + TypeScript</strong> para subir archivos{" "}
+                  <strong>PDF, .txt o .md</strong> y hacer preguntas en lenguaje natural. Recupera los fragmentos más
+                  relevantes con <strong>Postgres + pgvector</strong>, responde solo a partir de tus fuentes citando
+                  documento, página y fragmento, y registra latencia, tokens y costo reales por consulta.
                 </p>
 
                 {params.login === "required" && !session && (
@@ -114,28 +116,31 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                     <>
                       <div className="row">
                         <SignInButton />
-                        <a href="#como-funciona" className="button secondary">
-                          Ver cómo funciona
+                        <a href="#decisiones" className="button secondary">
+                          Ver stack y arquitectura
                         </a>
                       </div>
                       <p className="hero-cta-note">
                         <ShieldCheckIcon size={16} />
-                        <span>Autenticación con Auth.js · tus documentos y consultas quedan aislados por cuenta.</span>
+                        <span>
+                          Login con Google vía Auth.js (JWT) · documentos, vectores y métricas aislados por cuenta.
+                        </span>
                       </p>
                     </>
                   )}
                 </div>
 
-                <div className="hero-pills" aria-label="Tecnologías clave">
-                  <span className="tech-pill">PDF · .txt · .md</span>
-                  <span className="tech-pill">pgvector HNSW</span>
-                  <span className="tech-pill">OpenRouter</span>
+                <div className="hero-pills" aria-label="Stack principal">
+                  <span className="tech-pill">Next.js 16 · TypeScript</span>
+                  <span className="tech-pill">Postgres + pgvector</span>
+                  <span className="tech-pill">FastAPI · pypdf</span>
+                  <span className="tech-pill">OpenRouter · DeepSeek</span>
                   <span className="tech-pill">Webhook HMAC</span>
-                  <span className="tech-pill">Servidor MCP</span>
+                  <span className="tech-pill">MCP stdio</span>
                 </div>
               </div>
 
-              <div className="hero-visual" aria-label="Esquema visual del flujo de Orlis">
+              <div className="hero-visual" aria-label="Esquema del pipeline RAG de Orlis">
                 <div className="showcase-frame">
                   <div className="showcase-header">
                     <div className="showcase-dots" aria-hidden="true">
@@ -143,7 +148,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       <span />
                       <span />
                     </div>
-                    <span className="showcase-caption">VISTA ESQUEMÁTICA · PIPELINE RAG</span>
+                    <span className="showcase-caption">EJEMPLO ILUSTRATIVO · DOC. FICTICIO (evals/docs)</span>
                   </div>
 
                   <div className="showcase-stage">
@@ -151,14 +156,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       <div className="showcase-node-header">
                         <span className="showcase-node-label">
                           <FileTextIcon size={15} />
-                          1. Ingesta y fragmentación
+                          1. Ingesta y troceo por oraciones
                         </span>
                         <span className="showcase-node-tag">FastAPI · pypdf</span>
                       </div>
                       <div className="showcase-doc-chips">
-                        <span className="showcase-doc-chip">manual.pdf</span>
-                        <span className="showcase-doc-chip">notas.md</span>
-                        <span className="showcase-doc-chip">guia.txt</span>
+                        <span className="showcase-doc-chip">manual-licencias.md</span>
+                        <span className="showcase-doc-chip">PDF con páginas</span>
+                        <span className="showcase-doc-chip">.txt / .md</span>
                         <span className="showcase-doc-chip">webhook HMAC</span>
                       </div>
                     </div>
@@ -179,12 +184,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       <div className="showcase-node-header">
                         <span className="showcase-node-label">
                           <DatabaseIcon size={15} />
-                          2. Búsqueda vectorial por usuario
+                          2. Recuperación top-k aislada por cuenta
                         </span>
-                        <span className="showcase-node-tag">pgvector · coseno</span>
+                        <span className="showcase-node-tag">pgvector · HNSW</span>
                       </div>
                       <div className="showcase-line">
-                        Recupera los fragmentos más cercanos a tu pregunta antes de consultar al LLM.
+                        Consulta vectorial por distancia coseno filtrada por <code>owner_email</code> antes de llamar al
+                        LLM.
                       </div>
                     </div>
 
@@ -204,26 +210,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                       <div className="showcase-node-header">
                         <span className="showcase-node-label">
                           <SparkleIcon size={15} />
-                          3. Respuesta verificada con citas
+                          3. Respuesta validada con cita clickeable
                         </span>
-                        <span className="showcase-node-tag">OpenRouter</span>
+                        <span className="showcase-node-tag">deepseek-v4.1-flash</span>
                       </div>
                       <div className="showcase-answer-lines">
                         <div className="showcase-line">
-                          <span>[PLACEHOLDER: respuesta redactada solo con tus documentos]</span>
+                          <span>Durante el primer año de antigüedad corresponden 15 días hábiles de vacaciones.</span>
                           <span className="showcase-cite-pill">[1]</span>
                         </div>
                       </div>
                       <div className="showcase-source-box">
-                        <strong>Fuente [1] · [PLACEHOLDER: título del documento]</strong>
-                        <span>pág. N · fragmento k · [PLACEHOLDER: extracto textual citado]</span>
+                        <strong>Fuente [1] · manual-licencias.md (ejemplo ficticio)</strong>
+                        <span>
+                          fragmento 1 · &ldquo;Durante el primer año de antigüedad, cada persona recibe 15 días hábiles
+                          de vacaciones...&rdquo;
+                        </span>
                       </div>
                     </div>
 
-                    <div className="showcase-telemetry" aria-label="Campos registrados en métricas">
+                    <div className="showcase-telemetry" aria-label="Campos registrados por cada pregunta">
                       <span>latencia búsqueda + LLM</span>
                       <span>tokens entrada / salida</span>
-                      <span>costo informado</span>
+                      <span>usage.cost real</span>
                       <span>feedback sí / no</span>
                     </div>
                   </div>
@@ -239,7 +248,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
               <span className="eyebrow">Flujo extremo a extremo</span>
               <h2>Cómo funciona</h2>
               <p>
-                Cada respuesta pasa por un pipeline transparente: sin cajas negras y sin citas inventadas.
+                Cada consulta recorre un pipeline determinístico y auditable: sin respuestas sin respaldo y sin citas
+                fuera de rango.
               </p>
             </div>
 
@@ -253,8 +263,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 </div>
                 <h3>Extracción y troceo</h3>
                 <p>
-                  Un microservicio en Python (FastAPI) extrae el texto de los PDFs conservando el número de página y lo
-                  divide en fragmentos; los archivos <code>.txt</code> y <code>.md</code> se procesan directo.
+                  Un microservicio Python (FastAPI + <code>pypdf</code>) extrae PDFs página por página y los divide por
+                  oraciones con solapamiento. Sin extractor, los <code>.txt</code> y <code>.md</code> usan el mismo
+                  algoritmo en TypeScript.
                 </p>
               </li>
 
@@ -265,10 +276,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                     <DatabaseIcon size={18} />
                   </span>
                 </div>
-                <h3>Embeddings en pgvector</h3>
+                <h3>Vectores en pgvector</h3>
                 <p>
-                  Cada fragmento se convierte en un vector de embeddings y se almacena en Postgres con índice{" "}
-                  <code>pgvector</code>, aislado para el usuario autenticado.
+                  Cada fragmento se vectoriza detrás de la interfaz <code>EmbeddingProvider</code> y se guarda en
+                  Postgres (<code>vector(1536)</code>, índice HNSW) en una transacción junto con los metadatos del
+                  documento.
                 </p>
               </li>
 
@@ -279,10 +291,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                     <QuoteIcon size={18} />
                   </span>
                 </div>
-                <h3>Respuesta citando fuentes</h3>
+                <h3>Prompt acotado y citas válidas</h3>
                 <p>
-                  Ante cada pregunta se recuperan los fragmentos más parecidos y el LLM vía OpenRouter responde
-                  citándolos con <code>[n]</code>; las referencias inválidas se descartan automáticamente.
+                  Se recuperan los fragmentos top-k del usuario y se pasan delimitados al LLM vía OpenRouter. Las citas{" "}
+                  <code>[n]</code> se validan contra las fuentes reales; las referencias inválidas se descartan y las
+                  preguntas fuera de alcance no citan nada.
                 </p>
               </li>
 
@@ -293,23 +306,106 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                     <MetricsIcon size={18} />
                   </span>
                 </div>
-                <h3>Métricas y feedback real</h3>
+                <h3>Métricas reales en Postgres</h3>
                 <p>
-                  Cada consulta registra latencia total, de búsqueda y de LLM, tokens, costo informado y tu valoración
-                  útil/no útil, todo auditable en <code>/metrics</code>.
+                  Cada pregunta (exitosa o fallida) registra latencia total, de recuperación y de LLM, tokens,{" "}
+                  <code>usage.cost</code> informado por OpenRouter y feedback útil/no útil, visibles en{" "}
+                  <code>/metrics</code>.
                 </p>
               </li>
             </ol>
           </div>
         </section>
 
+        <section id="decisiones" className="landing-section">
+          <div className="container">
+            <div className="section-header">
+              <span className="eyebrow">Ingeniería y trade-offs</span>
+              <h2>Stack y decisiones técnicas</h2>
+              <p>
+                Pensado como pieza de portfolio auditable: cada decisión principal está documentada en ADRs dentro de{" "}
+                <code>docs/adr/</code> y verificada por CI sin secretos.
+              </p>
+            </div>
+
+            <div className="bento-grid">
+              <article className="bento-card wide">
+                <span className="bento-icon">
+                  <SparkleIcon size={20} />
+                </span>
+                <h3>OpenRouter + modelo económico detrás de interfaces</h3>
+                <p>
+                  Usa <code>deepseek/deepseek-v4.1-flash</code> por defecto (configurable con{" "}
+                  <code>OPENROUTER_MODEL</code>) para mantener un costo bajo en tareas acotadas de lectura y cita.{" "}
+                  <code>ChatProvider</code>, <code>EmbeddingProvider</code> y <code>VectorStore</code> permiten alternar
+                  a implementaciones locales determinísticas (<code>mock</code> / <code>hash</code>) en tests y CI.
+                </p>
+                <div className="bento-meta">
+                  <span className="tech-pill">ADR 0001</span>
+                  <span className="tech-pill">deepseek-v4.1-flash</span>
+                  <span className="tech-pill">Sin lock-in</span>
+                </div>
+              </article>
+
+              <article className="bento-card narrow">
+                <span className="bento-icon">
+                  <DatabaseIcon size={20} />
+                </span>
+                <h3>Una sola base: Postgres + pgvector</h3>
+                <p>
+                  Documentos, chunks vectoriales (HNSW coseno), <code>query_logs</code> y anti-replay del webhook viven
+                  en Postgres con SQL explícito (<code>pg</code>), evitando sincronizar una base vectorial dedicada.
+                </p>
+                <div className="bento-meta">
+                  <span className="tech-pill">ADR 0002</span>
+                  <span className="tech-pill">HNSW coseno</span>
+                </div>
+              </article>
+
+              <article className="bento-card narrow">
+                <span className="bento-icon">
+                  <FileTextIcon size={20} />
+                </span>
+                <h3>Extractor PDF aislado en Python</h3>
+                <p>
+                  La extracción de PDFs corre en un microservicio FastAPI (<code>pypdf</code>) con su propio{" "}
+                  <code>Dockerfile</code> y tests <code>pytest</code>, desacoplado del runtime Node y listo para
+                  extenderse con OCR si hiciera falta.
+                </p>
+                <div className="bento-meta">
+                  <span className="tech-pill">ADR 0003</span>
+                  <span className="tech-pill">FastAPI · Docker</span>
+                </div>
+              </article>
+
+              <article className="bento-card wide">
+                <span className="bento-icon">
+                  <ShieldCheckIcon size={20} />
+                </span>
+                <h3>Evals, tests y CI en GitHub Actions sin secretos</h3>
+                <p>
+                  Incluye 13 casos de evaluación sobre documentos ficticios propios que miden recuperación, contenido y
+                  citas por separado, junto con Vitest, tests de integración contra <code>pgvector:pg17</code>,
+                  Playwright, <code>ruff + pytest</code> y validación de build Docker en cada push.
+                </p>
+                <div className="bento-meta">
+                  <span className="tech-pill">Vitest + Playwright</span>
+                  <span className="tech-pill">13 evals</span>
+                  <span className="tech-pill">Sentry opcional</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
         <section id="capacidades" className="landing-section">
           <div className="container">
             <div className="section-header">
-              <span className="eyebrow">Arquitectura incluida</span>
-              <h2>Todo lo necesario para consultar tus documentos en serio</h2>
+              <span className="eyebrow">Funcionalidades implementadas</span>
+              <h2>Interfaz, integraciones y observabilidad real</h2>
               <p>
-                Pensado para responder con precisión sobre tu propia base documental e integrarse con tus flujos.
+                Todo lo necesario para ingerir documentos, consultarlos con trazabilidad y exponer búsqueda semántica a
+                otros sistemas.
               </p>
             </div>
 
@@ -318,15 +414,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 <span className="bento-icon">
                   <ChatIcon size={20} />
                 </span>
-                <h3>Chat con citas trazables y feedback inmediato</h3>
+                <h3>Chat con citas interactivas y filtro por documentos</h3>
                 <p>
-                  Cada respuesta vincula las referencias numeradas con el título del documento, número de página y
-                  fragmento exacto. Podés calificar si sirvió para medir la calidad real de tu base.
+                  Cada referencia <code>[n]</code> resalta y desplaza hasta su fuente con título, página, número de
+                  fragmento, similitud y texto completo expandible. También podés limitar una pregunta a documentos
+                  específicos e inspeccionar los fragmentos consultados cuando no hubo respaldo.
                 </p>
                 <div className="bento-meta">
                   <span className="tech-pill">POST /api/ask</span>
                   <span className="tech-pill">POST /api/feedback</span>
-                  <span className="tech-pill">Validación de citas</span>
+                  <span className="tech-pill">ADR 0004</span>
                 </div>
               </article>
 
@@ -334,14 +431,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 <span className="bento-icon">
                   <WebhookIcon size={20} />
                 </span>
-                <h3>Ingesta web y webhook firmado</h3>
+                <h3>Webhook firmado de ingesta</h3>
                 <p>
-                  Cargá archivos desde la interfaz hasta 15 MB o automatizá la ingesta mediante{" "}
-                  <code>/api/webhooks/ingest</code> con firma HMAC-SHA256, ventana de tiempo y protección anti-replay.
+                  Endpoint <code>POST /api/webhooks/ingest</code> con firma HMAC-SHA256 sobre timestamp y cuerpo,
+                  ventana de tolerancia configurable y control anti-replay persistido en Postgres.
                 </p>
                 <div className="bento-meta">
                   <span className="tech-pill">HMAC-SHA256</span>
-                  <span className="tech-pill">Anti-replay</span>
+                  <span className="tech-pill">ADR 0005</span>
                 </div>
               </article>
 
@@ -351,8 +448,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 </span>
                 <h3>Servidor MCP por stdio</h3>
                 <p>
-                  Incluye un servidor Model Context Protocol que expone <code>search_documents</code> sobre Postgres +
-                  pgvector para consultar tus fragmentos desde clientes MCP compatibles.
+                  Expone la herramienta <code>search_documents</code> mediante Model Context Protocol sobre Postgres +
+                  pgvector, fijando el propietario por entorno para no exponer documentos de terceros.
                 </p>
                 <div className="bento-meta">
                   <span className="tech-pill">search_documents</span>
@@ -364,15 +461,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
                 <span className="bento-icon">
                   <MetricsIcon size={20} />
                 </span>
-                <h3>Observabilidad real por consulta en /metrics</h3>
+                <h3>Panel de métricas sin datos inventados</h3>
                 <p>
-                  Sin números simulados: el panel calcula percentiles p50 y p95, tiempos de recuperación y generación,
-                  tokens consumidos, tasa de respuestas útiles y el costo real informado por OpenRouter.
+                  Lee exclusivamente registros reales de <code>query_logs</code>: percentiles p50 y p95, desglose entre
+                  búsqueda vectorial y LLM, tokens, tasa de respuestas útiles y costo real informado por el proveedor (o{" "}
+                  <em>desconocido</em> si no viene el dato).
                 </p>
                 <div className="bento-meta">
-                  <span className="tech-pill">query_logs</span>
                   <span className="tech-pill">p50 / p95</span>
-                  <span className="tech-pill">Costo real OpenRouter</span>
+                  <span className="tech-pill">Tasa de error real</span>
+                  <span className="tech-pill">Sin estimaciones falsas</span>
                 </div>
               </article>
             </div>
@@ -385,7 +483,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
           <div className="row">
             <OrlisMark size={24} />
             <strong>Orlis</strong>
-            <span className="muted">· RAG sobre tus documentos con citas verificables</span>
+            <span className="muted">· Proyecto de portfolio de Gonzalo Pedrosa · RAG con citas verificables</span>
           </div>
           <nav className="footer-links" aria-label="Navegación rápida">
             <Link href="/chat">Chat</Link>

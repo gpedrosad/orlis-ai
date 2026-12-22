@@ -1,11 +1,11 @@
 import type { EmbeddingProvider } from "@/lib/embeddings/types";
+import { IngestError } from "@/lib/errors";
 import { chunkText, type TextChunk } from "@/lib/rag/chunker";
 import type { NewDocument, VectorStore } from "@/lib/store/types";
 import { extractWithService } from "./extractor-client";
+import { MAX_UPLOAD_BYTES, normalizeMimeType, PDF_MIME, TEXT_MIME_TYPES } from "./validation";
 
-export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
-export const TEXT_MIME_TYPES = new Set(["text/plain", "text/markdown", "text/x-markdown"]);
-export const PDF_MIME = "application/pdf";
+export { IngestError, MAX_UPLOAD_BYTES, normalizeMimeType, PDF_MIME, TEXT_MIME_TYPES };
 
 export interface IngestInput {
   ownerEmail: string;
@@ -21,16 +21,6 @@ export interface IngestDeps {
   embedder: EmbeddingProvider;
   extractor?: { url: string; apiKey?: string };
   fetchImpl?: typeof fetch;
-}
-
-export function normalizeMimeType(mimeType: string, filename: string): string {
-  const base = mimeType.split(";")[0].trim().toLowerCase();
-  if (base && base !== "application/octet-stream") return base;
-  const ext = filename.toLowerCase().split(".").pop();
-  if (ext === "pdf") return PDF_MIME;
-  if (ext === "md" || ext === "markdown") return "text/markdown";
-  if (ext === "txt") return "text/plain";
-  return base || "application/octet-stream";
 }
 
 /**
@@ -82,6 +72,3 @@ export async function ingestDocument(deps: IngestDeps, input: IngestInput) {
   });
   return { ...saved, embeddingCostUsd: costUsd };
 }
-
-/** Error de entrada del usuario (se responde 400, no 500). */
-export class IngestError extends Error {}

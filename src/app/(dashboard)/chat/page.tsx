@@ -1,8 +1,35 @@
 import Link from "next/link";
-import { ChatPanel } from "@/components/ChatPanel";
+import { currentUserEmail } from "@/auth";
+import { ChatPanel, type ChatDocumentOption } from "@/components/ChatPanel";
 import { FileTextIcon } from "@/components/Icons";
+import { getPool, hasDatabase } from "@/lib/db";
+import { listDocuments } from "@/lib/documents";
+import { formatDbPageError } from "@/lib/errors";
 
-export default function ChatPage() {
+export const dynamic = "force-dynamic";
+
+export default async function ChatPage() {
+  const email = (await currentUserEmail())!;
+  let documents: ChatDocumentOption[] = [];
+  let initialError: string | null = null;
+
+  if (!hasDatabase()) {
+    initialError = "Falta configurar DATABASE_URL en el servidor.";
+  } else {
+    try {
+      const rows = await listDocuments(getPool(), email);
+      documents = rows.map((d) => ({
+        id: d.id,
+        title: d.title,
+        source: d.source,
+        chunkCount: d.chunkCount,
+      }));
+    } catch (err) {
+      console.error("[chat:page] error al cargar documentos", err);
+      initialError = formatDbPageError(err, "tus documentos");
+    }
+  }
+
   return (
     <>
       <div className="page-header">
@@ -14,12 +41,19 @@ export default function ChatPage() {
             fragmento.
           </p>
         </div>
-        <Link href="/documents" className="button secondary btn-sm">
-          <FileTextIcon size={15} />
-          Gestionar documentos
-        </Link>
+        <div className="row">
+          {!initialError && (
+            <span className="badge neutral">
+              {documents.length} {documents.length === 1 ? "documento" : "documentos"}
+            </span>
+          )}
+          <Link href="/documents" className="button secondary btn-sm">
+            <FileTextIcon size={15} />
+            Gestionar documentos
+          </Link>
+        </div>
       </div>
-      <ChatPanel />
+      <ChatPanel documents={documents} initialError={initialError} />
     </>
   );
 }
