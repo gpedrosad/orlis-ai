@@ -1,4 +1,5 @@
 import { signIn, signOut } from "@/auth";
+import { GoogleIcon, LogOutIcon } from "./Icons";
 
 export function SignInButton() {
   return (
@@ -8,7 +9,10 @@ export function SignInButton() {
         await signIn("google", { redirectTo: "/chat" });
       }}
     >
-      <button type="submit">Ingresar con Google</button>
+      <button type="submit" className="btn-google">
+        <GoogleIcon size={18} />
+        Ingresar con Google
+      </button>
     </form>
   );
 }
@@ -21,7 +25,8 @@ export function SignOutButton() {
         await signOut({ redirectTo: "/" });
       }}
     >
-      <button type="submit" className="secondary">
+      <button type="submit" className="secondary btn-sm">
+        <LogOutIcon size={14} />
         Salir
       </button>
     </form>
