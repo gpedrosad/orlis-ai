@@ -1,7 +1,7 @@
 import type { EmbeddingProvider } from "@/lib/embeddings/types";
 import type { ChatProvider } from "@/lib/llm/types";
 import type { ScoredChunk, VectorStore } from "@/lib/store/types";
-import { resolveCitations, type Citation } from "./citations";
+import { resolveCitations, stripInvalidCitations, type Citation } from "./citations";
 import { buildAnswerPrompt } from "./prompt";
 
 export interface AskDeps {
@@ -35,6 +35,8 @@ export interface AskResult {
 }
 
 export const NO_DOCUMENTS_ANSWER = "Todavía no hay documentos para consultar. Subí un PDF o un texto primero.";
+export const NO_MATCHING_DOCUMENTS_ANSWER =
+  "No se encontraron fragmentos en los documentos seleccionados. Probá seleccionando otros documentos o buscá en toda tu biblioteca.";
 
 /** Recupera los chunks más parecidos a la consulta. */
 export async function retrieve(
@@ -58,7 +60,7 @@ export async function askQuestion(deps: AskDeps, input: AskInput): Promise<AskRe
 
   if (chunks.length === 0) {
     return {
-      answer: NO_DOCUMENTS_ANSWER,
+      answer: input.documentIds?.length ? NO_MATCHING_DOCUMENTS_ANSWER : NO_DOCUMENTS_ANSWER,
       citations: [],
       invalidCitations: [],
       sources: [],
@@ -81,13 +83,14 @@ export async function askQuestion(deps: AskDeps, input: AskInput): Promise<AskRe
   const completion = await deps.llm.chat(messages);
   const t2 = now();
   const { citations, invalid } = resolveCitations(completion.text, chunks);
+  const answer = invalid.length > 0 ? stripInvalidCitations(completion.text, chunks.length) : completion.text.trim();
 
   // El costo total solo se informa si se conocen todas sus partes.
   const costUsd =
     completion.costUsd === null || embeddingCostUsd === null ? null : completion.costUsd + embeddingCostUsd;
 
   return {
-    answer: completion.text.trim(),
+    answer,
     citations,
     invalidCitations: invalid,
     sources: chunks,

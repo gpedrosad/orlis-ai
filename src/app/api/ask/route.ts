@@ -2,7 +2,9 @@ import { z } from "zod";
 import { currentUserEmail } from "@/auth";
 import { embeddingConfig, llmConfig } from "@/lib/config";
 import { getPool } from "@/lib/db";
+import { classifyApiError } from "@/lib/errors";
 import { recordFailedQuery, recordQuery } from "@/lib/metrics/repository";
+import { makeSnippet } from "@/lib/rag/citations";
 import { askWithEnv } from "@/lib/services";
 
 export const runtime = "nodejs";
@@ -17,7 +19,9 @@ export async function POST(req: Request) {
   if (!email) return Response.json({ error: "No autenticado" }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Pregunta inválida" }, { status: 400 });
+  if (!parsed.success) {
+    return Response.json({ error: "Escribí una pregunta de entre 3 y 2000 caracteres." }, { status: 400 });
+  }
   const { question, documentIds } = parsed.data;
 
   const started = performance.now();
@@ -28,6 +32,17 @@ export async function POST(req: Request) {
       queryId,
       answer: result.answer,
       citations: result.citations,
+      invalidCitations: result.invalidCitations,
+      noDocuments: result.sources.length === 0,
+      retrievedSources: result.sources.map((s, i) => ({
+        n: i + 1,
+        documentId: s.documentId,
+        documentTitle: s.documentTitle,
+        page: s.page,
+        chunkIndex: s.chunkIndex,
+        snippet: makeSnippet(s.content, 200),
+        score: Number(s.score.toFixed(4)),
+      })),
       metrics: {
         model: result.model,
         latencyMs: result.latencyMs,
@@ -51,7 +66,8 @@ export async function POST(req: Request) {
     } catch {
       // Si la base no está disponible, no hay dónde registrar: se informa el error original.
     }
-    return Response.json({ error: "No se pudo responder la pregunta", detail: message }, { status: 500 });
+    const classified = classifyApiError(err, "No se pudo responder la pregunta por un error interno. Intentá de nuevo.");
+    return Response.json({ error: classified.message, code: classified.code }, { status: classified.status });
   }
 }
 

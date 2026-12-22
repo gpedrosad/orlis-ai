@@ -43,10 +43,10 @@ flowchart LR
 
 Flujo de una pregunta:
 
-1. Se calcula el embedding de la pregunta y se buscan los `RAG_TOP_K` (default 4) fragmentos más parecidos **del usuario logueado**.
-2. Los fragmentos se pasan numerados al LLM con instrucciones de citar `[n]` y de no inventar ([ADR 0004](docs/adr/0004-estrategia-de-citas.md)).
-3. Las citas se validan contra los fragmentos reales; las inválidas se descartan.
-4. Se guarda en `query_logs`: latencias medidas, tokens y costo informados por OpenRouter (`usage.cost`). Si el proveedor no informa el costo y no hay precios configurados, queda **desconocido**: no se estima.
+1. Se calcula el embedding de la pregunta y se buscan los `RAG_TOP_K` (default 4) fragmentos más parecidos **del usuario logueado** (opcionalmente filtrados por `documentIds` desde el chat).
+2. Los fragmentos se pasan numerados al LLM con instrucciones estrictas de citar `[n]`, respetar cifras/datos textuales, no inventar y responder sin citas si la pregunta queda fuera de alcance ([ADR 0004](docs/adr/0004-estrategia-de-citas.md)).
+3. Las citas se validan contra los fragmentos reales: las referencias fuera de rango se descartan, se limpian del texto de respuesta y se informan aparte (`invalidCitations`). En la UI cada cita muestra documento, página, fragmento, similitud y permite expandir el fragmento completo.
+4. Se guarda en `query_logs`: latencias medidas, tokens y costo informados por OpenRouter (`usage.cost`). Si el proveedor no informa el costo y no hay precios configurados, queda **desconocido**: no se estima. Las consultas fallidas también se registran para medir la tasa de error real.
 
 ## Estructura
 
@@ -59,8 +59,9 @@ src/
     llm/               ChatProvider: OpenRouter y mock determinístico
     embeddings/        EmbeddingProvider: OpenRouter y hashing local
     store/             VectorStore: pgvector y memoria
-    rag/               chunker, prompt, citas, pipeline askQuestion
-    ingest/            ingesta + cliente del extractor
+    rag/               chunker, prompt, citas (validación/limpieza), pipeline askQuestion
+    ingest/            ingesta, validación compartida y cliente del extractor
+    errors.ts          clasificación de errores de proveedores, extractor y DB
     metrics/           registro y agregación de métricas
     webhook/           firma HMAC y handler
     evals/             scoring de evals
@@ -119,9 +120,14 @@ npm run eval:mock   # LLM simulado + embeddings locales: sin red ni key (lo corr
 npm run eval        # modelo real vía OpenRouter: mide aciertos, costo y latencia
 ```
 
-Cada caso de `evals/dataset.json` se evalúa en tres ejes: **recuperación** (¿se recuperó el documento correcto?), **respuesta** (¿contiene el dato esperado?) y **cita** (¿citó el documento correcto?). Las preguntas fuera de alcance deben responderse sin citas. El script falla si la tasa de aciertos queda bajo `EVAL_MIN_PASS_RATE` (default 0.8) y deja el detalle en `evals/report.json`.
+Cada caso de `evals/dataset.json` (13 preguntas sobre 3 documentos ficticios en `evals/docs`) se evalúa en tres ejes: **recuperación** (¿se recuperó el documento correcto?), **respuesta** (¿contiene el dato esperado?) y **cita** (¿citó el documento correcto?). Las preguntas fuera de alcance deben responderse sin citas. El script falla si la tasa de aciertos queda bajo `EVAL_MIN_PASS_RATE` (default 0.8) y escribe el detalle en `evals/report.json` (ignorado en `.gitignore`).
 
-El modo simulado valida el pipeline (troceo, recuperación, prompt, citas, scoring), no la calidad del modelo: para eso está `npm run eval` con una key.
+### Estado de los resultados de evals
+
+| Modo | Modelo / Embeddings | Estado en el repo | Qué mide |
+| --- | --- | --- | --- |
+| **Real** (`npm run eval`) | `deepseek/deepseek-v4.1-flash` + `openai/text-embedding-3-small` vía OpenRouter | **Sin resultados guardados en el repositorio.** La CI corre sin secretos y `evals/report.json` no se versiona; hay que correr `npm run eval` con `OPENROUTER_API_KEY` para obtener métricas reales del modelo. | Calidad real del LLM y embeddings (aciertos, fidelidad de citas, latencia y costo en USD). |
+| **Simulado** (`npm run eval:mock`) | `mock-extractive` + `local-hash-bow` | **Verificado (`13/13` OK — 100% recuperación, respuesta y citas)** en cada corrida de CI y local sin red. | Integridad del pipeline RAG (troceo, búsqueda vectorial, armado de prompt, validación de citas, manejo fuera de alcance y scoring). **No mide la calidad del LLM real.** |
 
 ## Tests y CI
 

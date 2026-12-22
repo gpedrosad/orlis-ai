@@ -4,6 +4,7 @@ import { currentUserEmail } from "@/auth";
 import { formatUsd } from "@/components/format";
 import { AlertIcon, ChatIcon, MetricsIcon } from "@/components/Icons";
 import { getPool, hasDatabase } from "@/lib/db";
+import { formatDbPageError } from "@/lib/errors";
 import { listQueryLogs, type RecentQuery } from "@/lib/metrics/repository";
 import { summarize } from "@/lib/metrics/stats";
 
@@ -20,12 +21,13 @@ export default async function MetricsPage() {
   const email = (await currentUserEmail())!;
   let rows: RecentQuery[] = [];
   let error: string | null = null;
-  if (!hasDatabase()) error = "Falta configurar DATABASE_URL.";
+  if (!hasDatabase()) error = "Falta configurar DATABASE_URL en el servidor.";
   else {
     try {
       rows = await listQueryLogs(getPool(), email);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Error al leer métricas";
+      console.error("[metrics:page] error al leer métricas", e);
+      error = formatDbPageError(e, "las métricas");
     }
   }
   const s = summarize(rows);

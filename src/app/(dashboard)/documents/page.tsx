@@ -4,6 +4,7 @@ import { AlertIcon, ChatIcon, FileTextIcon } from "@/components/Icons";
 import { DeleteDocumentButton, UploadForm } from "@/components/UploadForm";
 import { getPool, hasDatabase } from "@/lib/db";
 import { listDocuments, type DocumentRow } from "@/lib/documents";
+import { formatDbPageError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +19,13 @@ export default async function DocumentsPage() {
   const email = (await currentUserEmail())!;
   let docs: DocumentRow[] = [];
   let error: string | null = null;
-  if (!hasDatabase()) error = "Falta configurar DATABASE_URL.";
+  if (!hasDatabase()) error = "Falta configurar DATABASE_URL en el servidor.";
   else {
     try {
       docs = await listDocuments(getPool(), email);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Error al leer documentos";
+      console.error("[documents:page] error al listar documentos", e);
+      error = formatDbPageError(e, "tus documentos");
     }
   }
 
@@ -66,7 +68,7 @@ export default async function DocumentsPage() {
         </div>
       )}
 
-      {docs.length === 0 ? (
+      {!error && docs.length === 0 ? (
         <div className="empty-state">
           <span className="empty-state-icon">
             <FileTextIcon size={24} />
@@ -77,7 +79,7 @@ export default async function DocumentsPage() {
             documentos mediante el webhook firmado para empezar a hacer preguntas con citas.
           </p>
         </div>
-      ) : (
+      ) : !error ? (
         <section className="card table-card" aria-label="Listado de documentos">
           <div className="table-card-header">
             <h2>Biblioteca indexada</h2>
@@ -128,7 +130,7 @@ export default async function DocumentsPage() {
             </table>
           </div>
         </section>
-      )}
+      ) : null}
     </>
   );
 }
