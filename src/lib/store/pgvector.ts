@@ -8,6 +8,7 @@ export class PgVectorStore implements VectorStore {
 
   async addDocument(doc: NewDocument) {
     const client = await this.pool.connect();
+    let broken = false;
     try {
       await client.query("BEGIN");
       const { rows } = await client.query<{ id: string }>(
@@ -26,10 +27,13 @@ export class PgVectorStore implements VectorStore {
       await client.query("COMMIT");
       return { documentId, chunkCount: doc.chunks.length };
     } catch (err) {
-      await client.query("ROLLBACK");
+      // Si la conexión se cortó, el ROLLBACK también falla: importa el error original.
+      await client.query("ROLLBACK").catch(() => {
+        broken = true;
+      });
       throw err;
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
 

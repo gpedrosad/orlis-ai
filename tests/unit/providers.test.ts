@@ -1,7 +1,9 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertAllowedModel, DEFAULT_LLM_MODEL, llmConfig } from "@/lib/config";
 import { HashEmbeddingProvider, OpenRouterEmbeddingProvider } from "@/lib/embeddings";
-import { ProviderError } from "@/lib/errors";
+import { classifyApiError, ProviderError } from "@/lib/errors";
 import { OpenRouterChatProvider } from "@/lib/llm";
 import { DEFAULT_MAX_TOKENS } from "@/lib/llm/openrouter";
 import { cosine } from "@/lib/store/memory";
@@ -143,4 +145,52 @@ describe("embeddings", () => {
     expect((await p.embed(["La garantía del sensor es de 24 meses"])).vectors[0]).toEqual(vectors[0]);
     expect(cosine(vectors[0], vectors[1])).toBeGreaterThan(cosine(vectors[2], vectors[1]));
   });
+});
+
+describe("fallas de OpenRouter (chat y embeddings)", () => {
+  const call = {
+    chat: (fetchImpl: typeof fetch, extra = {}) =>
+      new OpenRouterChatProvider({ apiKey: "k", model: "m/x", fetchImpl, ...extra }).chat([]),
+    embeddings: (fetchImpl: typeof fetch, extra = {}) =>
+      new OpenRouterEmbeddingProvider({ apiKey: "k", model: "m/x", dimensions: 3, fetchImpl, ...extra }).embed(["a"]),
+  };
+
+  for (const [name, run] of Object.entries(call)) {
+    const codeOf = async (fetchImpl: typeof fetch, extra = {}) => {
+      const err = await run(fetchImpl, extra).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      return classifyApiError(err).code;
+    };
+
+    it(`${name}: un 200 con error en el cuerpo se clasifica por su código`, async () => {
+      expect(await codeOf(async () => jsonResponse({ error: { code: 429, message: "x" } }))).toBe("provider_rate_limit");
+      expect(await codeOf(async () => jsonResponse({ error: { code: 402, message: "x" } }))).toBe("provider_credits");
+      expect(await codeOf(async () => jsonResponse({ error: { code: "raro", message: "x" } }))).toBe("provider_error");
+      expect(await codeOf(async () => jsonResponse(null))).toBe("provider_error");
+    });
+
+    it(`${name}: si no se puede conectar es una falla del proveedor, no un error interno`, async () => {
+      const unreachable = async () => {
+        throw new TypeError("fetch failed");
+      };
+      expect(await codeOf(unreachable)).toBe("provider_error");
+    });
+
+    it(`${name}: si el plazo vence leyendo el cuerpo se informa como timeout`, async () => {
+      const server = createServer((_req, res) => {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.write(" "); // OpenRouter manda headers y espacios mientras el modelo trabaja.
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      try {
+        const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        expect(await codeOf(fetch, { baseUrl, timeoutMs: 200 })).toBe("timeout");
+      } finally {
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      }
+    });
+  }
 });

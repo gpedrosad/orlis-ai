@@ -48,6 +48,9 @@ describe("clasificación de errores de API", () => {
     const dbClassified = classifyApiError(dbErr);
     expect(dbClassified).toMatchObject({ status: 503, code: "db_unavailable" });
     expect(dbClassified.message).not.toContain("127.0.0.1");
+
+    const dbTimeout = Object.assign(new Error("connect ETIMEDOUT 10.0.0.1:5432"), { code: "ETIMEDOUT" });
+    expect(classifyApiError(dbTimeout)).toMatchObject({ status: 503, code: "db_unavailable" });
   });
 
   it("no filtra mensajes internos desconocidos en errores 500", () => {
