@@ -20,7 +20,11 @@ export async function POST(req: Request) {
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Escribí una pregunta de entre 3 y 2000 caracteres." }, { status: 400 });
+    const onlyDocumentIds = parsed.error.issues.every((i) => i.path[0] === "documentIds");
+    const error = onlyDocumentIds
+      ? "La selección de documentos no es válida. Elegí hasta 50 documentos de tu biblioteca."
+      : "Escribí una pregunta de entre 3 y 2000 caracteres.";
+    return Response.json({ error }, { status: 400 });
   }
   const { question, documentIds } = parsed.data;
 
