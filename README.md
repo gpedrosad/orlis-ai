@@ -158,7 +158,7 @@ x-orlis-signature: sha256=HMAC_SHA256(WEBHOOK_SECRET, "<timestamp>.<cuerpo>")
   o bien { ..., "contentBase64": "<pdf>", "mimeType": "application/pdf" }
 ```
 
-Rechaza firmas inválidas (401), timestamps fuera de ventana (401), delivery ids repetidos (409) y payloads inválidos (400). Ejemplo: `WEBHOOK_SECRET=... npm run webhook:send -- http://localhost:3000 ana@example.com ./notas.md`. Detalle en [ADR 0005](docs/adr/0005-webhook-firmado.md).
+Rechaza firmas inválidas (401), timestamps fuera de ventana (401), delivery ids repetidos (409) y payloads inválidos (400). Si la ingesta falla, se puede reintentar con el mismo delivery id. Ejemplo: `WEBHOOK_SECRET=... npm run webhook:send -- http://localhost:3000 ana@example.com ./notas.md`. Detalle en [ADR 0005](docs/adr/0005-webhook-firmado.md).
 
 ## Servidor MCP
 

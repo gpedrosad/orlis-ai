@@ -20,6 +20,9 @@ export async function POST(req: Request) {
         );
         return (res.rowCount ?? 0) === 1;
       },
+      releaseDelivery: async (deliveryId) => {
+        await getPool().query("DELETE FROM webhook_deliveries WHERE delivery_id = $1", [deliveryId]);
+      },
       ingest: (p) => ingestWithEnv({ ...p, source: "webhook" }),
     });
   } catch (err) {

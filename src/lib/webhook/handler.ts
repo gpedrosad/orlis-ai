@@ -23,6 +23,8 @@ export interface WebhookDeps {
   toleranceSeconds: number;
   /** Devuelve false si el delivery id ya se había recibido (replay). */
   registerDelivery: (deliveryId: string) => Promise<boolean>;
+  /** Libera el delivery id cuando la ingesta falló, para que el emisor pueda reintentar con el mismo. */
+  releaseDelivery: (deliveryId: string) => Promise<void>;
   ingest: (p: {
     ownerEmail: string;
     title: string;
@@ -37,7 +39,8 @@ const json = (status: number, body: unknown) => Response.json(body, { status });
 
 /**
  * Webhook firmado de entrada. Orden de validación: secreto configurado →
- * firma y ventana de tiempo → delivery id único (anti-replay) → payload → ingesta.
+ * firma y ventana de tiempo → payload → delivery id único (anti-replay) → ingesta.
+ * Si la ingesta falla no se guardó nada: se libera el delivery id y se propaga el error.
  */
 export async function handleIngestWebhook(req: Request, deps: WebhookDeps): Promise<Response> {
   if (!deps.secret) return json(503, { error: "Webhook deshabilitado: falta WEBHOOK_SECRET" });
@@ -75,12 +78,23 @@ export async function handleIngestWebhook(req: Request, deps: WebhookDeps): Prom
     ? new TextEncoder().encode(parsed.text)
     : new Uint8Array(Buffer.from(parsed.contentBase64 ?? "", "base64"));
   const mimeType = parsed.text ? "text/markdown" : (parsed.mimeType ?? "application/pdf");
-  const result = await deps.ingest({
-    ownerEmail: parsed.ownerEmail.toLowerCase(),
-    title: parsed.title,
-    filename: parsed.filename ?? (parsed.text ? "webhook.md" : "webhook.pdf"),
-    mimeType,
-    data,
-  });
+  let result: { documentId: string; chunkCount: number };
+  try {
+    result = await deps.ingest({
+      ownerEmail: parsed.ownerEmail.toLowerCase(),
+      title: parsed.title,
+      filename: parsed.filename ?? (parsed.text ? "webhook.md" : "webhook.pdf"),
+      mimeType,
+      data,
+    });
+  } catch (err) {
+    try {
+      await deps.releaseDelivery(deliveryId);
+    } catch (releaseErr) {
+      // El error que importa informar es el de la ingesta.
+      console.error("[webhook] no se pudo liberar el delivery id", releaseErr);
+    }
+    throw err;
+  }
   return json(201, { ok: true, deliveryId, ...result });
 }
