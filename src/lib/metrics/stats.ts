@@ -33,6 +33,8 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 
 export function summarize(rows: QueryLogRow[]): MetricsSummary {
   const latencies = rows.map((r) => r.latencyMs);
+  // Las preguntas fallidas se guardan con 0 ms por etapa porque no se midieron: no se promedian.
+  const measured = rows.filter((r) => !r.error);
   const withTokens = rows.filter((r) => r.inputTokens !== null && r.outputTokens !== null);
   const withCost = rows.filter((r) => r.costUsd !== null);
   const totalCost = withCost.reduce((s, r) => s + (r.costUsd ?? 0), 0);
@@ -43,8 +45,8 @@ export function summarize(rows: QueryLogRow[]): MetricsSummary {
     count: rows.length,
     errors: rows.filter((r) => r.error).length,
     latency: { avg: avg(latencies), p50: percentile(latencies, 50), p95: percentile(latencies, 95) },
-    avgRetrievalMs: avg(rows.map((r) => r.retrievalMs)),
-    avgLlmMs: avg(rows.map((r) => r.llmMs)),
+    avgRetrievalMs: avg(measured.map((r) => r.retrievalMs)),
+    avgLlmMs: avg(measured.map((r) => r.llmMs)),
     tokens: {
       input: withTokens.reduce((s, r) => s + (r.inputTokens ?? 0), 0),
       output: withTokens.reduce((s, r) => s + (r.outputTokens ?? 0), 0),

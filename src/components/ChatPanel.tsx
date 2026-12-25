@@ -469,7 +469,8 @@ export function ChatPanel({ documents = [], initialError = null }: ChatPanelProp
                       type="button"
                       className="secondary btn-sm"
                       disabled={loading}
-                      onClick={() => void executeQuestion(t.question, t.documentIds)}
+                      /* [] = toda la biblioteca, como se preguntó, aunque ahora haya un filtro elegido. */
+                      onClick={() => void executeQuestion(t.question, t.documentIds ?? [])}
                     >
                       Reintentar pregunta
                     </button>

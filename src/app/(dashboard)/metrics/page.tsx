@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { currentUserEmail } from "@/auth";
-import { formatUsd } from "@/components/format";
+import { formatDateTime, formatUsd } from "@/components/format";
 import { AlertIcon, ChatIcon, MetricsIcon } from "@/components/Icons";
 import { getPool, hasDatabase } from "@/lib/db";
 import { formatDbPageError } from "@/lib/errors";
@@ -192,7 +192,7 @@ export default async function MetricsPage() {
                 <tbody>
                   {rows.slice(0, 25).map((r) => (
                     <tr key={r.id}>
-                      <td className="num-cell">{r.createdAt.toLocaleString("es-AR")}</td>
+                      <td className="num-cell">{formatDateTime(r.createdAt)}</td>
                       <td className="query-question-cell">
                         <div>{r.question}</div>
                         {r.error && <div className="error" style={{ fontSize: "0.82rem", marginTop: 4 }}>Error: {r.error}</div>}
