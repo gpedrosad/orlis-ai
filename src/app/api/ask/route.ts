@@ -34,6 +34,7 @@ export async function POST(req: Request) {
       citations: result.citations,
       invalidCitations: result.invalidCitations,
       noDocuments: result.sources.length === 0,
+      truncated: result.truncated,
       retrievedSources: result.sources.map((s, i) => ({
         n: i + 1,
         documentId: s.documentId,

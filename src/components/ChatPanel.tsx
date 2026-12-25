@@ -51,6 +51,7 @@ interface AskResponse {
   citations: Citation[];
   invalidCitations?: number[];
   noDocuments?: boolean;
+  truncated?: boolean;
   retrievedSources?: RetrievedSource[];
   metrics: {
     model: string;
@@ -479,6 +480,16 @@ export function ChatPanel({ documents = [], initialError = null }: ChatPanelProp
               <p className="answer">
                 {renderAnswerWithCitations(t.response.answer, t.response.citations, (n) => focusCitation(t.id, n))}
               </p>
+
+              {t.response.truncated && (
+                <div className="notice" role="status">
+                  <AlertIcon size={16} />
+                  <span>
+                    La respuesta se cortó por el límite de longitud y puede estar incompleta. Probá con una pregunta más
+                    específica.
+                  </span>
+                </div>
+              )}
 
               {t.response.invalidCitations && t.response.invalidCitations.length > 0 && (
                 <div className="notice" role="status">

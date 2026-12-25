@@ -2,6 +2,12 @@ import { ProviderError } from "@/lib/errors";
 import { costFromPricing } from "./cost";
 import type { ChatMessage, ChatProvider, ChatResult } from "./types";
 
+/**
+ * Los modelos con razonamiento (el default lo trae activado) descuentan esos tokens
+ * de `max_tokens`: el límite tiene que cubrir razonamiento + respuesta visible.
+ */
+export const DEFAULT_MAX_TOKENS = 2000;
+
 interface Options {
   apiKey: string;
   model: string;
@@ -14,7 +20,7 @@ interface Options {
 
 interface CompletionResponse {
   model?: string;
-  choices?: { message?: { content?: string | null } }[];
+  choices?: { message?: { content?: string | null }; finish_reason?: string | null }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
   error?: { message?: string };
 }
@@ -42,7 +48,7 @@ export class OpenRouterChatProvider implements ChatProvider {
         model: this.model,
         messages,
         temperature: o.temperature ?? 0.1,
-        max_tokens: o.maxTokens ?? 600,
+        max_tokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
         // Pide a OpenRouter que informe el costo real de la llamada en `usage.cost`.
         usage: { include: true },
       }),
@@ -55,9 +61,12 @@ export class OpenRouterChatProvider implements ChatProvider {
         status: res.status,
       });
     }
-    const text = json.choices?.[0]?.message?.content ?? "";
+    const choice = json.choices?.[0];
+    const text = choice?.message?.content ?? "";
+    const truncated = choice?.finish_reason === "length";
     if (text.trim().length === 0) {
-      throw new ProviderError("Error de OpenRouter: el modelo devolvió una respuesta vacía", {
+      const reason = truncated ? " (agotó el límite de tokens antes de responder)" : "";
+      throw new ProviderError(`Error de OpenRouter: el modelo devolvió una respuesta vacía${reason}`, {
         provider: "openrouter",
         status: 502,
       });
@@ -79,6 +88,6 @@ export class OpenRouterChatProvider implements ChatProvider {
       );
       costSource = costUsd === null ? null : "env-pricing";
     }
-    return { text, model: json.model ?? this.model, inputTokens, outputTokens, costUsd, costSource };
+    return { text, model: json.model ?? this.model, inputTokens, outputTokens, costUsd, costSource, truncated };
   }
 }

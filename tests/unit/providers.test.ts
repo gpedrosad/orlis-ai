@@ -3,6 +3,7 @@ import { assertAllowedModel, DEFAULT_LLM_MODEL, llmConfig } from "@/lib/config";
 import { HashEmbeddingProvider, OpenRouterEmbeddingProvider } from "@/lib/embeddings";
 import { ProviderError } from "@/lib/errors";
 import { OpenRouterChatProvider } from "@/lib/llm";
+import { DEFAULT_MAX_TOKENS } from "@/lib/llm/openrouter";
 import { cosine } from "@/lib/store/memory";
 
 function jsonResponse(body: unknown, status = 200) {
@@ -46,6 +47,28 @@ describe("OpenRouterChatProvider", () => {
     const sent = JSON.parse(String(init?.body));
     expect(sent.model).toBe("deepseek/deepseek-v4.1-flash");
     expect(sent.usage).toEqual({ include: true });
+  });
+
+  it("deja margen para los tokens de razonamiento y respeta un maxTokens explícito", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse({ choices: [{ message: { content: "ok" } }] }));
+    const llm = new OpenRouterChatProvider({ apiKey: "k", model: "m/x", fetchImpl });
+    await llm.chat([]);
+    await llm.chat([], { maxTokens: 50 });
+    const sent = fetchImpl.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).max_tokens);
+    expect(sent).toEqual([DEFAULT_MAX_TOKENS, 50]);
+    expect(DEFAULT_MAX_TOKENS).toBeGreaterThanOrEqual(2000);
+  });
+
+  it("marca como cortada la respuesta que termina por límite de tokens", async () => {
+    const withFinish = (finish_reason: string, content: string) =>
+      new OpenRouterChatProvider({
+        apiKey: "k",
+        model: "m/x",
+        fetchImpl: async () => jsonResponse({ choices: [{ message: { content }, finish_reason }] }),
+      });
+    expect(await withFinish("length", "La única información disponible indica").chat([])).toMatchObject({ truncated: true });
+    expect(await withFinish("stop", "Completa [1].").chat([])).toMatchObject({ truncated: false });
+    await expect(withFinish("length", "").chat([])).rejects.toThrow(/límite de tokens/);
   });
 
   it("si no viene el costo usa precios configurados, y si no hay, null", async () => {

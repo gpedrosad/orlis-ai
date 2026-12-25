@@ -32,6 +32,8 @@ export interface AskResult {
   outputTokens: number | null;
   costUsd: number | null;
   costSource: string | null;
+  /** La respuesta quedó cortada por el límite de tokens del modelo. */
+  truncated: boolean;
 }
 
 export const NO_DOCUMENTS_ANSWER = "Todavía no hay documentos para consultar. Subí un PDF o un texto primero.";
@@ -73,6 +75,7 @@ export async function askQuestion(deps: AskDeps, input: AskInput): Promise<AskRe
       outputTokens: 0,
       costUsd: embeddingCostUsd,
       costSource: embeddingCostUsd === null ? null : "provider",
+      truncated: false,
     };
   }
 
@@ -103,5 +106,6 @@ export async function askQuestion(deps: AskDeps, input: AskInput): Promise<AskRe
     outputTokens: completion.outputTokens,
     costUsd,
     costSource: costUsd === null ? null : completion.costSource,
+    truncated: completion.truncated ?? false,
   };
 }
