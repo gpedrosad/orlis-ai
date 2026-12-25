@@ -16,7 +16,8 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: `npm run start -- -p ${PORT}`,
-    url: `http://127.0.0.1:${PORT}/api/health`,
+    // La landing no usa la base; /api/health responde 503 sin DATABASE_URL (caso del job e2e de CI).
+    url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

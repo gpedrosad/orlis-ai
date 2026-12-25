@@ -97,6 +97,8 @@ npm run dev
 
 Para probar sin gastar: `LLM_PROVIDER=mock EMBEDDING_PROVIDER=hash` (respuestas extractivas determinísticas, costo 0, el modelo figura como `mock-extractive` en las métricas).
 
+Estado: `GET /api/health` hace un `SELECT 1` con un plazo de 2 s. Responde 200 con `db: "ok"`, o 503 con `db: "unreachable"`, `"timeout"` o `"not_configured"`. Como depende de la base, conviene usarlo para monitoreo y no para reiniciar la app.
+
 Documentos de ejemplo (marcados en la UI como **documento de ejemplo**): `npm run seed:docs -- tu-email@gmail.com`. No existe seed de métricas: solo se muestran preguntas reales.
 
 ### Variables de entorno
