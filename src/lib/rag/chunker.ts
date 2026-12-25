@@ -1,4 +1,4 @@
-import { splitSentences } from "@/lib/text";
+import { safeCutIndex, splitSentences } from "@/lib/text";
 
 export interface ChunkOptions {
   /** Tamaño máximo aproximado de cada chunk, en caracteres. */
@@ -27,7 +27,12 @@ export function chunkText(text: string, opts: ChunkOptions = {}, page: number | 
   for (const para of text.split(/\n\s*\n/)) {
     for (const s of splitSentences(para)) {
       if (s.length <= maxChars) units.push(s);
-      else for (let i = 0; i < s.length; i += maxChars) units.push(s.slice(i, i + maxChars));
+      else {
+        for (let i = 0, end: number; i < s.length; i = end) {
+          end = Math.max(safeCutIndex(s, i + maxChars), i + 1);
+          units.push(s.slice(i, end));
+        }
+      }
     }
   }
 

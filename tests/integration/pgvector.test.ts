@@ -71,6 +71,30 @@ describe.skipIf(!process.env.DATABASE_URL)("Postgres + pgvector", () => {
     expect(summarize(logs).feedback.helpfulRate).toBe(1);
   });
 
+  it("guarda texto con NUL y registra citas cuyo recorte cae sobre un emoji", async () => {
+    const store = new PgVectorStore(getPool());
+    const embedder = new HashEmbeddingProvider(1536);
+    const text = `Resolución\0 ${"a".repeat(265)}😀 ${"b".repeat(100)}`;
+    const { documentId } = await ingestDocument(
+      { store, embedder },
+      {
+        ownerEmail: OWNER,
+        title: "Bordes",
+        source: "upload",
+        filename: "bordes.txt",
+        mimeType: "text/plain",
+        data: new TextEncoder().encode(text),
+      },
+    );
+    const question = "¿Qué dice la resolución?";
+    const r = await askQuestion(
+      { store, embedder, llm: new MockChatProvider() },
+      { ownerEmail: OWNER, question, documentIds: [documentId] },
+    );
+    expect(r.citations[0].snippet).toBe(`Resolución ${"a".repeat(265)}...`);
+    await expect(recordQuery(getPool(), OWNER, question, r)).resolves.toBeTruthy();
+  });
+
   it("el webhook no acepta el mismo delivery id dos veces", async () => {
     const id = `it-delivery-${Date.now()}`;
     const insert = () =>

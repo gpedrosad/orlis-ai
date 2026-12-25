@@ -1,4 +1,5 @@
 import type { ScoredChunk } from "@/lib/store/types";
+import { safeCutIndex } from "@/lib/text";
 
 export interface Citation {
   n: number;
@@ -17,7 +18,7 @@ const CITATION_BRACKET_RE = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
 
 export function makeSnippet(content: string, maxLen = 280): string {
   const normalized = content.trim();
-  return normalized.length > maxLen ? `${normalized.slice(0, maxLen - 3)}...` : normalized;
+  return normalized.length > maxLen ? `${normalized.slice(0, safeCutIndex(normalized, maxLen - 3))}...` : normalized;
 }
 
 /** Números de cita `[n]` (también `[1, 2]` o `[1][2]`) presentes en el texto, sin repetir. */

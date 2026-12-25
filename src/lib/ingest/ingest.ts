@@ -2,6 +2,7 @@ import type { EmbeddingProvider } from "@/lib/embeddings/types";
 import { IngestError } from "@/lib/errors";
 import { chunkText, type TextChunk } from "@/lib/rag/chunker";
 import type { NewDocument, VectorStore } from "@/lib/store/types";
+import { decodeText } from "@/lib/text";
 import { extractWithService } from "./extractor-client";
 import { MAX_UPLOAD_BYTES, normalizeMimeType, PDF_MIME, TEXT_MIME_TYPES } from "./validation";
 
@@ -22,6 +23,9 @@ export interface IngestDeps {
   extractor?: { url: string; apiKey?: string };
   fetchImpl?: typeof fetch;
 }
+
+/** Postgres no admite el carácter NUL en columnas de texto; algunos PDFs lo traen. */
+const stripNul = (s: string) => s.replaceAll("\0", "");
 
 /**
  * Ingesta: PDF → microservicio Python (obligatorio); texto → microservicio si
@@ -49,14 +53,14 @@ export async function ingestDocument(deps: IngestDeps, input: IngestInput) {
     chunks = r.chunks;
     charCount = r.charCount;
   } else if (TEXT_MIME_TYPES.has(mimeType)) {
-    const text = new TextDecoder("utf-8").decode(input.data);
+    const text = decodeText(input.data);
     chunks = chunkText(text);
     charCount = text.length;
   } else {
     throw new IngestError(`Tipo de archivo no soportado: ${mimeType}`);
   }
 
-  chunks = chunks.filter((c) => c.text.trim().length > 0);
+  chunks = chunks.map((c) => ({ ...c, text: stripNul(c.text) })).filter((c) => c.text.trim().length > 0);
   if (chunks.length === 0) {
     throw new IngestError("No se pudo extraer texto del documento (¿PDF escaneado sin OCR?)");
   }
@@ -64,7 +68,7 @@ export async function ingestDocument(deps: IngestDeps, input: IngestInput) {
   const { vectors, costUsd } = await deps.embedder.embed(chunks.map((c) => c.text));
   const saved = await deps.store.addDocument({
     ownerEmail: input.ownerEmail,
-    title: input.title,
+    title: stripNul(input.title),
     source: input.source,
     mimeType,
     charCount,

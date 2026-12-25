@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extractCitationNumbers,
+  makeSnippet,
   resolveCitations,
   splitBold,
   stripInvalidCitations,
@@ -60,6 +61,11 @@ describe("citas", () => {
     expect(citations[0].snippet.length).toBeLessThanOrEqual(280);
     expect(citations[0].snippet.endsWith("...")).toBe(true);
     expect(invalid).toEqual([7, 0]);
+  });
+
+  it("el recorte del fragmento no parte un emoji: Postgres rechaza en jsonb medio par sustituto", () => {
+    expect(makeSnippet(`${"a".repeat(276)}😀${"b".repeat(50)}`)).toBe(`${"a".repeat(276)}...`);
+    expect(makeSnippet(`${"a".repeat(275)}😀${"b".repeat(50)}`)).toBe(`${"a".repeat(275)}😀...`);
   });
 
   it("limpia citas fuera de rango del texto preservando las válidas", () => {

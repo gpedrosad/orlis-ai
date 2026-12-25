@@ -36,6 +36,26 @@ export function contentTokens(text: string): string[] {
   return out;
 }
 
+/** Ajusta `end` para no partir un par sustituto (emoji): Postgres rechaza en JSON una mitad suelta. */
+export function safeCutIndex(text: string, end: number): number {
+  if (end <= 0 || end >= text.length) return end;
+  return /[\uD800-\uDBFF]/.test(text[end - 1]) && /[\uDC00-\uDFFF]/.test(text[end]) ? end - 1 : end;
+}
+
+/**
+ * Decodifica un archivo de texto: UTF-16 si trae BOM, si no UTF-8 y, si no es UTF-8 válido,
+ * Windows-1252 (los .txt de Windows en español). Mismo criterio que el servicio Python.
+ */
+export function decodeText(data: Uint8Array): string {
+  if (data[0] === 0xff && data[1] === 0xfe) return new TextDecoder("utf-16le").decode(data);
+  if (data[0] === 0xfe && data[1] === 0xff) return new TextDecoder("utf-16be").decode(data);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    return new TextDecoder("windows-1252").decode(data);
+  }
+}
+
 export function splitSentences(text: string): string[] {
   // Primero por líneas (encabezados markdown, viñetas), luego por fin de oración.
   return text
