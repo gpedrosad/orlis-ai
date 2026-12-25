@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState } from "react";
-import { tokenizeAnswerCitations } from "@/lib/rag/citations";
+import { splitBold, tokenizeAnswerCitations } from "@/lib/rag/citations";
 import { formatUsd } from "./format";
 import {
   AlertIcon,
@@ -94,11 +94,15 @@ function renderAnswerWithCitations(
   citations: Citation[],
   onSelectCitation: (n: number) => void,
 ) {
-  if (citations.length === 0) return answer;
   const validNums = new Set(citations.map((c) => c.n));
-  const tokens = tokenizeAnswerCitations(answer, validNums);
+  return splitBold(answer).map((segment, idx) => {
+    const content = renderCitationTokens(segment.value, validNums, onSelectCitation);
+    return segment.bold ? <strong key={idx}>{content}</strong> : <Fragment key={idx}>{content}</Fragment>;
+  });
+}
 
-  return tokens.map((token, idx) => {
+function renderCitationTokens(text: string, validNums: ReadonlySet<number>, onSelectCitation: (n: number) => void) {
+  return tokenizeAnswerCitations(text, validNums).map((token, idx) => {
     if (token.kind === "text") return <Fragment key={idx}>{token.value}</Fragment>;
     return (
       <button

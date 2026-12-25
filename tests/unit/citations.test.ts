@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   extractCitationNumbers,
   resolveCitations,
+  splitBold,
   stripInvalidCitations,
   tokenizeAnswerCitations,
 } from "@/lib/rag/citations";
@@ -16,6 +17,24 @@ const chunk = (id: string, title: string, page: number | null = null, content = 
   page,
   content,
   score: 0.91234,
+});
+
+describe("negritas de la respuesta", () => {
+  it("separa **negritas** y conserva las citas en el texto", () => {
+    expect(splitBold("Recibe **15 días hábiles** de vacaciones [1].")).toEqual([
+      { bold: false, value: "Recibe " },
+      { bold: true, value: "15 días hábiles" },
+      { bold: false, value: " de vacaciones [1]." },
+    ]);
+    expect(splitBold("**24 meses [2]**")).toEqual([{ bold: true, value: "24 meses [2]" }]);
+  });
+
+  it("no toca texto sin negritas, asteriscos sueltos ni marcas sin cerrar", () => {
+    for (const text of ["Sin formato [1].", "2**3 y 4**5", "** nota **", "**sin cerrar", "* item\n* item", "**a\nb**"]) {
+      expect(splitBold(text)).toEqual([{ bold: false, value: text }]);
+    }
+    expect(splitBold("")).toEqual([]);
+  });
 });
 
 describe("citas", () => {
