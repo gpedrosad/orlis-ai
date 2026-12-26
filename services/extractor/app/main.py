@@ -25,9 +25,14 @@ def _check_api_key(x_api_key: str | None) -> None:
 def _kind(content_type: str | None, filename: str | None) -> str:
     ctype = (content_type or "").split(";")[0].strip().lower()
     name = (filename or "").lower()
-    if ctype == "application/pdf" or name.endswith(".pdf"):
+    # El tipo declarado manda; la extensión solo se usa si no alcanza para decidir.
+    if ctype == "application/pdf":
         return "pdf"
-    if ctype in TEXT_TYPES or name.endswith((".txt", ".md", ".markdown")):
+    if ctype in TEXT_TYPES:
+        return "text"
+    if name.endswith(".pdf"):
+        return "pdf"
+    if name.endswith((".txt", ".md", ".markdown")):
         return "text"
     raise HTTPException(status_code=415, detail=f"Tipo no soportado: {ctype or 'desconocido'}")
 

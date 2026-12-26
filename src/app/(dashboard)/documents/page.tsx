@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { currentUserEmail } from "@/auth";
+import { formatDateTime } from "@/components/format";
 import { AlertIcon, ChatIcon, FileTextIcon } from "@/components/Icons";
 import { DeleteDocumentButton, UploadForm } from "@/components/UploadForm";
 import { getPool, hasDatabase } from "@/lib/db";
@@ -120,7 +121,7 @@ export default async function DocumentsPage() {
                       )}
                     </td>
                     <td className="num-cell">{d.chunkCount}</td>
-                    <td className="num-cell">{d.createdAt.toLocaleString("es-AR")}</td>
+                    <td className="num-cell">{formatDateTime(d.createdAt)}</td>
                     <td style={{ textAlign: "right" }}>
                       <DeleteDocumentButton id={d.id} title={d.title} />
                     </td>

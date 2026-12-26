@@ -1,4 +1,5 @@
 import { ProviderError } from "@/lib/errors";
+import { postOpenRouter } from "@/lib/openrouter-http";
 import type { EmbeddingProvider, EmbeddingResult } from "./types";
 
 interface Options {
@@ -16,7 +17,6 @@ interface Options {
 interface EmbeddingsResponse {
   data?: { embedding: number[]; index: number }[];
   usage?: { prompt_tokens?: number; total_tokens?: number; cost?: number };
-  error?: { message?: string };
 }
 
 /** Embeddings vía la API compatible con OpenAI de OpenRouter (`POST /embeddings`). */
@@ -47,22 +47,16 @@ export class OpenRouterEmbeddingProvider implements EmbeddingProvider {
       const batch = texts.slice(i, i + this.opts.batchSize);
       const body: Record<string, unknown> = { model: this.model, input: batch };
       if (this.opts.sendDimensions) body.dimensions = this.dimensions;
-      const res = await this.opts.fetchImpl(`${this.opts.baseUrl}/embeddings`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${this.opts.apiKey}`,
-          "Content-Type": "application/json",
-          "X-Title": "Orlis",
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(this.opts.timeoutMs),
+      const json = await postOpenRouter<EmbeddingsResponse>({
+        url: `${this.opts.baseUrl}/embeddings`,
+        apiKey: this.opts.apiKey,
+        fetchImpl: this.opts.fetchImpl,
+        timeoutMs: this.opts.timeoutMs,
+        errorLabel: "Error de embeddings",
+        body,
       });
-      const json = (await res.json().catch(() => ({}))) as EmbeddingsResponse;
-      if (!res.ok || !json.data) {
-        throw new ProviderError(`Error de embeddings (${res.status}): ${json.error?.message ?? "respuesta inválida"}`, {
-          provider: "openrouter",
-          status: res.status,
-        });
+      if (!json.data) {
+        throw new ProviderError("Error de embeddings: respuesta inválida", { provider: "openrouter", status: 502 });
       }
       if (json.data.length !== batch.length) {
         throw new ProviderError(

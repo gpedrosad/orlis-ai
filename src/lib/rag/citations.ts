@@ -1,4 +1,5 @@
 import type { ScoredChunk } from "@/lib/store/types";
+import { safeCutIndex } from "@/lib/text";
 
 export interface Citation {
   n: number;
@@ -17,7 +18,7 @@ const CITATION_BRACKET_RE = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
 
 export function makeSnippet(content: string, maxLen = 280): string {
   const normalized = content.trim();
-  return normalized.length > maxLen ? `${normalized.slice(0, maxLen - 3)}...` : normalized;
+  return normalized.length > maxLen ? `${normalized.slice(0, safeCutIndex(normalized, maxLen - 3))}...` : normalized;
 }
 
 /** Números de cita `[n]` (también `[1, 2]` o `[1][2]`) presentes en el texto, sin repetir. */
@@ -114,4 +115,25 @@ export function tokenizeAnswerCitations(text: string, validNums: ReadonlySet<num
   }
 
   return tokens;
+}
+
+export interface BoldSegment {
+  bold: boolean;
+  value: string;
+}
+
+/** `**texto**` en una misma línea; ignora asteriscos pegados a palabras o números (`2**3`). */
+const BOLD_RE = /(?<![\p{L}\p{N}*])\*\*(?![\s*])([^\n*]*[^\s*])\*\*(?![\p{L}\p{N}*])/gu;
+
+/** Separa las negritas markdown que suelen agregar los modelos. El resto queda como texto plano. */
+export function splitBold(text: string): BoldSegment[] {
+  const segments: BoldSegment[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(BOLD_RE)) {
+    if (match.index > lastIndex) segments.push({ bold: false, value: text.slice(lastIndex, match.index) });
+    segments.push({ bold: true, value: match[1] });
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) segments.push({ bold: false, value: text.slice(lastIndex) });
+  return segments;
 }

@@ -97,6 +97,8 @@ npm run dev
 
 Para probar sin gastar: `LLM_PROVIDER=mock EMBEDDING_PROVIDER=hash` (respuestas extractivas determinísticas, costo 0, el modelo figura como `mock-extractive` en las métricas).
 
+Estado: `GET /api/health` hace un `SELECT 1` con un plazo de 2 s. Responde 200 con `db: "ok"`, o 503 con `db: "unreachable"`, `"timeout"` o `"not_configured"`. Como depende de la base, conviene usarlo para monitoreo y no para reiniciar la app.
+
 Documentos de ejemplo (marcados en la UI como **documento de ejemplo**): `npm run seed:docs -- tu-email@gmail.com`. No existe seed de métricas: solo se muestran preguntas reales.
 
 ### Variables de entorno
@@ -158,7 +160,7 @@ x-orlis-signature: sha256=HMAC_SHA256(WEBHOOK_SECRET, "<timestamp>.<cuerpo>")
   o bien { ..., "contentBase64": "<pdf>", "mimeType": "application/pdf" }
 ```
 
-Rechaza firmas inválidas (401), timestamps fuera de ventana (401), delivery ids repetidos (409) y payloads inválidos (400). Ejemplo: `WEBHOOK_SECRET=... npm run webhook:send -- http://localhost:3000 ana@example.com ./notas.md`. Detalle en [ADR 0005](docs/adr/0005-webhook-firmado.md).
+Rechaza firmas inválidas (401), timestamps fuera de ventana (401), delivery ids repetidos (409) y payloads inválidos (400). Si la ingesta falla, se puede reintentar con el mismo delivery id. Ejemplo: `WEBHOOK_SECRET=... npm run webhook:send -- http://localhost:3000 ana@example.com ./notas.md`. Detalle en [ADR 0005](docs/adr/0005-webhook-firmado.md).
 
 ## Servidor MCP
 

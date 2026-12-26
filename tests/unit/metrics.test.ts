@@ -38,6 +38,13 @@ describe("métricas", () => {
     expect(s.feedback).toEqual({ helpful: 1, notHelpful: 1, none: 1, helpfulRate: 0.5 });
   });
 
+  it("las preguntas fallidas no bajan los promedios por etapa, que no llegaron a medirse", () => {
+    const s = summarize([row({ retrievalMs: 20, llmMs: 80 }), row({ retrievalMs: 0, llmMs: 0, error: "timeout" })]);
+    expect(s.avgRetrievalMs).toBe(20);
+    expect(s.avgLlmMs).toBe(80);
+    expect(summarize([row({ retrievalMs: 0, llmMs: 0, error: "timeout" })]).avgLlmMs).toBeNull();
+  });
+
   it("vacío: todo nulo o cero", () => {
     const s = summarize([]);
     expect(s.count).toBe(0);

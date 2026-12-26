@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { IngestError } from "@/lib/errors";
 import { handleIngestWebhook, type WebhookDeps } from "@/lib/webhook/handler";
 import {
   DELIVERY_HEADER,
@@ -72,6 +73,9 @@ describe("handleIngestWebhook", () => {
         seen.add(id);
         return true;
       },
+      releaseDelivery: async (id) => {
+        seen.delete(id);
+      },
       ingest: vi.fn(async () => ({ documentId: "doc-1", chunkCount: 3 })),
       ...overrides,
     };
@@ -94,6 +98,41 @@ describe("handleIngestWebhook", () => {
     expect((await handleIngestWebhook(makeRequest(payload), deps)).status).toBe(201);
     expect((await handleIngestWebhook(makeRequest(payload), deps)).status).toBe(409);
     expect(deps.ingest).toHaveBeenCalledTimes(1);
+  });
+
+  it("si la ingesta falla libera el delivery id y permite reintentar con el mismo", async () => {
+    const ingest = vi
+      .fn<WebhookDeps["ingest"]>()
+      .mockRejectedValueOnce(new IngestError("PDF inválido"))
+      .mockResolvedValue({ documentId: "doc-1", chunkCount: 3 });
+    const deps = makeDeps({ ingest });
+    await expect(handleIngestWebhook(makeRequest(payload), deps)).rejects.toThrow("PDF inválido");
+    expect((await handleIngestWebhook(makeRequest(payload), deps)).status).toBe(201);
+    expect((await handleIngestWebhook(makeRequest(payload), deps)).status).toBe(409);
+    expect(ingest).toHaveBeenCalledTimes(2);
+  });
+
+  it("si además falla la liberación, propaga el error original de la ingesta", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const deps = makeDeps({
+      ingest: async () => {
+        throw new IngestError("PDF inválido");
+      },
+      releaseDelivery: async () => {
+        throw new Error("DB caída");
+      },
+    });
+    await expect(handleIngestWebhook(makeRequest(payload), deps)).rejects.toThrow("PDF inválido");
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it("un replay rechazado no libera el delivery id original", async () => {
+    const releaseDelivery = vi.fn(async () => {});
+    const deps = makeDeps({ releaseDelivery });
+    await handleIngestWebhook(makeRequest(payload), deps);
+    expect((await handleIngestWebhook(makeRequest(payload), deps)).status).toBe(409);
+    expect(releaseDelivery).not.toHaveBeenCalled();
   });
 
   it("responde 401 con firma inválida y no ingiere", async () => {

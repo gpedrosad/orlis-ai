@@ -11,4 +11,6 @@
 - El payload se valida con zod: `ownerEmail`, `title` y exactamente uno de `text` o `contentBase64`.
 
 ## Consecuencias
-- Si la ingesta falla después de registrar el delivery id, el emisor debe reintentar con un id nuevo.
+- El delivery id se registra antes de ingerir, así dos entregas simultáneas con el mismo id no duplican el documento.
+- Si la ingesta falla, el delivery id se libera y el emisor puede reintentar con el mismo id (actualizado el 2026-12-25; antes hacía falta un id nuevo). El reintento también debe tener un timestamp dentro de la ventana.
+- Si el proceso se cae a mitad de la ingesta o la base no responde al liberar, el id queda registrado y hay que reintentar con uno nuevo.

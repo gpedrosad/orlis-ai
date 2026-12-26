@@ -28,4 +28,11 @@ describe("chunkText", () => {
     const chunks = chunkText("x".repeat(1000), { maxChars: 300, overlapChars: 0 });
     expect(chunks.map((c) => c.text.length)).toEqual([300, 300, 300, 100]);
   });
+
+  it("al cortar una oración larga no parte emojis ni pierde texto", () => {
+    const text = `${"x".repeat(299)}😀${"y".repeat(299)}😀`;
+    const chunks = chunkText(text, { maxChars: 300, overlapChars: 0 });
+    expect(chunks.map((c) => c.text.length)).toEqual([299, 300, 3]);
+    expect(chunks.map((c) => c.text).join("")).toBe(text);
+  });
 });

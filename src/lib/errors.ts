@@ -123,6 +123,15 @@ export function classifyApiError(
     };
   }
 
+  // Antes que el timeout genérico: "connect ETIMEDOUT" es la base que no responde.
+  if (isDatabaseConnectionError(err)) {
+    return {
+      status: 503,
+      message: "No se pudo conectar con la base de datos. Verificá que Postgres esté activo e intentá de nuevo.",
+      code: "db_unavailable",
+    };
+  }
+
   if (isTimeoutError(err)) {
     return {
       status: 504,
@@ -143,13 +152,6 @@ export function classifyApiError(
       return {
         status: 503,
         message: "La base de datos no está configurada en el servidor (falta DATABASE_URL).",
-        code: "db_unavailable",
-      };
-    }
-    if (isDatabaseConnectionError(err)) {
-      return {
-        status: 503,
-        message: "No se pudo conectar con la base de datos. Verificá que Postgres esté activo e intentá de nuevo.",
         code: "db_unavailable",
       };
     }

@@ -50,6 +50,26 @@ describe("pipeline RAG (modo simulado)", () => {
     expect(r.llmMs).toBe(10);
     expect(r.inputTokens).toBeGreaterThan(0);
     expect(r.costUsd).toBe(0);
+    expect(r.truncated).toBe(false);
+  });
+
+  it("informa si el modelo cortó la respuesta por límite de tokens", async () => {
+    const deps = await setup();
+    const llm: ChatProvider = {
+      id: "cortado",
+      model: "cortado",
+      chat: async () => ({
+        text: "La única información disponible indica",
+        model: "cortado",
+        inputTokens: 1,
+        outputTokens: 600,
+        costUsd: 0,
+        costSource: "provider",
+        truncated: true,
+      }),
+    };
+    const r = await askQuestion({ ...deps, llm }, { ownerEmail: OWNER, question: "¿De cuánto son los viáticos diarios?" });
+    expect(r.truncated).toBe(true);
   });
 
   it("no mezcla documentos de otros usuarios", async () => {

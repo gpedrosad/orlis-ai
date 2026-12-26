@@ -11,6 +11,8 @@ export interface ChatResult {
   /** Costo en USD. `null` si el proveedor no lo informa y no hay precios configurados. */
   costUsd: number | null;
   costSource: "provider" | "env-pricing" | "mock" | null;
+  /** `true` si el proveedor cortó la respuesta por el límite de tokens. */
+  truncated?: boolean;
 }
 
 export interface ChatProvider {

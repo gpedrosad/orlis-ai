@@ -34,6 +34,24 @@ def test_extract_text_file():
     assert body["chunks"][0]["text"] == "# Notas\nOrlis cita sus fuentes."
 
 
+def test_declared_text_type_wins_over_pdf_extension():
+    # El webhook envía texto ya extraído conservando el nombre original del archivo.
+    res = client.post(
+        "/extract",
+        files={"file": ("contrato.pdf", b"El plazo es de 30 dias.", "text/markdown")},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["kind"] == "text"
+
+
+def test_decodes_windows_text_files():
+    text = "Año “2026”: garantía."
+    for encoding in ("cp1252", "utf-16", "utf-8-sig"):
+        files = {"file": ("nota.txt", text.encode(encoding), "text/plain")}
+        res = client.post("/extract", files=files)
+        assert res.json()["chunks"][0]["text"] == text, encoding
+
+
 def test_rejects_unsupported_type():
     res = client.post("/extract", files={"file": ("foto.png", b"\x89PNG", "image/png")})
     assert res.status_code == 415

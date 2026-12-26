@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState } from "react";
-import { tokenizeAnswerCitations } from "@/lib/rag/citations";
+import { splitBold, tokenizeAnswerCitations } from "@/lib/rag/citations";
 import { formatUsd } from "./format";
 import {
   AlertIcon,
@@ -51,6 +51,7 @@ interface AskResponse {
   citations: Citation[];
   invalidCitations?: number[];
   noDocuments?: boolean;
+  truncated?: boolean;
   retrievedSources?: RetrievedSource[];
   metrics: {
     model: string;
@@ -93,11 +94,15 @@ function renderAnswerWithCitations(
   citations: Citation[],
   onSelectCitation: (n: number) => void,
 ) {
-  if (citations.length === 0) return answer;
   const validNums = new Set(citations.map((c) => c.n));
-  const tokens = tokenizeAnswerCitations(answer, validNums);
+  return splitBold(answer).map((segment, idx) => {
+    const content = renderCitationTokens(segment.value, validNums, onSelectCitation);
+    return segment.bold ? <strong key={idx}>{content}</strong> : <Fragment key={idx}>{content}</Fragment>;
+  });
+}
 
-  return tokens.map((token, idx) => {
+function renderCitationTokens(text: string, validNums: ReadonlySet<number>, onSelectCitation: (n: number) => void) {
+  return tokenizeAnswerCitations(text, validNums).map((token, idx) => {
     if (token.kind === "text") return <Fragment key={idx}>{token.value}</Fragment>;
     return (
       <button
@@ -464,7 +469,8 @@ export function ChatPanel({ documents = [], initialError = null }: ChatPanelProp
                       type="button"
                       className="secondary btn-sm"
                       disabled={loading}
-                      onClick={() => void executeQuestion(t.question, t.documentIds)}
+                      /* [] = toda la biblioteca, como se preguntó, aunque ahora haya un filtro elegido. */
+                      onClick={() => void executeQuestion(t.question, t.documentIds ?? [])}
                     >
                       Reintentar pregunta
                     </button>
@@ -479,6 +485,16 @@ export function ChatPanel({ documents = [], initialError = null }: ChatPanelProp
               <p className="answer">
                 {renderAnswerWithCitations(t.response.answer, t.response.citations, (n) => focusCitation(t.id, n))}
               </p>
+
+              {t.response.truncated && (
+                <div className="notice" role="status">
+                  <AlertIcon size={16} />
+                  <span>
+                    La respuesta se cortó por el límite de longitud y puede estar incompleta. Probá con una pregunta más
+                    específica.
+                  </span>
+                </div>
+              )}
 
               {t.response.invalidCitations && t.response.invalidCitations.length > 0 && (
                 <div className="notice" role="status">

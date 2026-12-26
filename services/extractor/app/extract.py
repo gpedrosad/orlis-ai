@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import io
 
 from pypdf import PdfReader
@@ -26,8 +27,14 @@ def extract_pdf_pages(data: bytes) -> list[str]:
 
 
 def decode_text(data: bytes) -> str:
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        # latin-1 decodifica cualquier secuencia de bytes.
-        return data.decode("latin-1")
+    """Mismo criterio que ``decodeText`` en src/lib/text.ts."""
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return data.decode("utf-16", errors="replace")
+    # cp1252 cubre los .txt de Windows (incluidas las comillas tipográficas).
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    # latin-1 decodifica cualquier secuencia de bytes.
+    return data.decode("latin-1")
