@@ -1,4 +1,5 @@
 import { Client } from "pg";
+import { pgConnectionConfig } from "@/lib/pg-connection";
 
 export const DB_CHECK_TIMEOUT_MS = 2000;
 
@@ -25,7 +26,7 @@ export function checkDatabase(timeoutMs = DB_CHECK_TIMEOUT_MS): Promise<Database
 async function probe(connectionString: string, timeoutMs: number): Promise<DatabaseStatus> {
   let client: Client;
   try {
-    client = new Client({ connectionString, connectionTimeoutMillis: timeoutMs });
+    client = new Client({ ...pgConnectionConfig(connectionString), connectionTimeoutMillis: timeoutMs });
   } catch {
     return "unreachable"; // DATABASE_URL mal formada
   }
