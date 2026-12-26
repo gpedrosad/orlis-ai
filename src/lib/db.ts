@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { pgConnectionConfig } from "@/lib/pg-connection";
 
 let pool: Pool | null = null;
 
@@ -11,7 +12,7 @@ export function getPool(): Pool {
   if (!pool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("Falta DATABASE_URL");
-    pool = new Pool({ connectionString, max: 5 });
+    pool = new Pool({ ...pgConnectionConfig(connectionString), max: 5 });
     // Si Postgres corta una conexión ociosa (reinicio, failover), el pool la descarta solo; sin
     // este listener, el evento "error" sería una excepción no capturada del proceso.
     pool.on("error", (err) => console.error("[db] conexión ociosa perdida:", err.message));
